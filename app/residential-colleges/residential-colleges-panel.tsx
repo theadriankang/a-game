@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { CollegeStructure } from "@/lib/residential-colleges/types";
+import { BackButton } from "@/components/back-button";
 
 function CollegeCard({ college, isMine }: { college: CollegeStructure; isMine: boolean }) {
   return (
@@ -82,7 +82,7 @@ export function ResidentialCollegesPanel({
 }) {
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex items-center justify-between border-b border-border px-6 py-4">
+      <header className="flex items-start justify-between gap-6 border-b border-border px-6 py-4">
         <div>
           <h1 className="text-[18px] font-semibold text-text1">Residential Colleges</h1>
           <p className="mt-0.5 max-w-xl text-[13px] text-text3">
@@ -92,12 +92,7 @@ export function ResidentialCollegesPanel({
             semester, so you choose those yourself once they&apos;re offered.
           </p>
         </div>
-        <Link
-          href="/planner"
-          className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-        >
-          Back to planner
-        </Link>
+        <BackButton />
       </header>
 
       <main className="animate-fade-in p-6">

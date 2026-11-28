@@ -12,6 +12,7 @@ import { getCachedAnalysis, hasPendingRequest } from "@/lib/module-analysis";
 import { ModuleDetailView } from "./module-detail-view";
 import { MATH_BRIDGING_CODES, coversMath } from "@/lib/qualifications";
 import { trackSilently } from "@/lib/track";
+import { BackButton } from "@/components/back-button";
 
 type RouteParams = { params: Promise<{ code: string }> };
 
@@ -42,9 +43,7 @@ export default async function ModulePage({ params }: RouteParams) {
         <p className="text-[13px] text-text2">
           NUSMods doesn&rsquo;t have data for this module in {NUSMODS_ACAD_YEAR}.
         </p>
-        <a href="/planner" className="text-[13px] font-semibold text-accent hover:underline">
-          Back to planner
-        </a>
+        <BackButton />
       </div>
     );
   }

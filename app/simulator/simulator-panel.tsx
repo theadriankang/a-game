@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
-import Link from "next/link";
 import { bucketPlannerEntries } from "@/lib/degree-requirements/bucket";
 import type { DegreeStructure } from "@/lib/degree-requirements/types";
+import { BackButton } from "@/components/back-button";
 
 type Status = "COMPLETED" | "PLANNED" | "RESERVED";
 
@@ -321,7 +321,7 @@ export function SimulatorPanel({
 
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex items-center justify-between border-b border-border px-6 py-4">
+      <header className="flex items-start justify-between gap-6 border-b border-border px-6 py-4">
         <div>
           <h1 className="text-[18px] font-semibold text-text1">What-if sandbox</h1>
           <p className="mt-0.5 text-[13px] text-text3">
@@ -329,7 +329,7 @@ export function SimulatorPanel({
             freely, reset anytime.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={() => {
               setEntries(initialEntries);
@@ -339,12 +339,7 @@ export function SimulatorPanel({
           >
             Reset to current plan
           </button>
-          <Link
-            href="/planner"
-            className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-          >
-            Back to planner
-          </Link>
+          <BackButton />
         </div>
       </header>
 

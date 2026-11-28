@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Odometer } from "@/components/odometer";
+import { BackButton } from "@/components/back-button";
 
 type Totals = {
   count: number;
@@ -51,7 +51,7 @@ export function UsagePanel({
 }) {
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex items-center justify-between border-b border-border px-6 py-4">
+      <header className="flex items-start justify-between gap-6 border-b border-border px-6 py-4">
         <div>
           <h1 className="text-[18px] font-semibold text-text1">Usage &amp; cost</h1>
           <p className="mt-0.5 text-[13px] text-text3">
@@ -59,12 +59,7 @@ export function UsagePanel({
             Anthropic account&rsquo;s own balance or plan.
           </p>
         </div>
-        <Link
-          href="/planner"
-          className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-        >
-          Back to planner
-        </Link>
+        <BackButton />
       </header>
 
       <main className="animate-fade-in p-6">

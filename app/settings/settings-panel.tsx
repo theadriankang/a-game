@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { BackButton } from "@/components/back-button";
 
 type LlmProvider = "ANTHROPIC" | "SOCLAAS";
 
@@ -101,14 +101,9 @@ export function SettingsPanel({ initialLlmProvider }: Props) {
 
   return (
     <div className="min-h-screen bg-page text-text0">
-      <header className="flex items-center justify-between border-b border-border bg-surface px-7 py-4">
+      <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">
         <div className="text-lg font-bold tracking-tight">Settings</div>
-        <Link
-          href="/planner"
-          className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-        >
-          Back to planner
-        </Link>
+        <BackButton />
       </header>
 
       <div className="mx-auto max-w-lg p-7">

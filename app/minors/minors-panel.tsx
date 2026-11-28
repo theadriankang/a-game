@@ -3,6 +3,7 @@ import { closedReason, type MinorFit } from "@/lib/minors/fit";
 import { assessCloseness } from "@/lib/minors/closeness";
 import type { ProgrammeOverview } from "@/lib/minors/overview";
 import { ProgressBar } from "./progress-bar";
+import { BackButton } from "@/components/back-button";
 
 function FitCard({ fit }: { fit: MinorFit }) {
   const done = fit.totalCompletedMc;
@@ -202,7 +203,7 @@ export function MinorsPanel({ overview }: { overview: ProgrammeOverview }) {
   return (
     <div className="min-h-screen bg-bg">
       <div className="screen-scale">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border px-6 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border px-6 py-4">
           <div className="min-w-[16rem] flex-1">
             <h1 className="text-[18px] font-semibold text-text1">Minors, second majors & specialisations</h1>
             {/* Spreads across the header, wrapping only where it meets the button. */}
@@ -213,12 +214,7 @@ export function MinorsPanel({ overview }: { overview: ProgrammeOverview }) {
               automatically.
             </p>
           </div>
-          <Link
-            href="/planner"
-            className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-          >
-            Back to planner
-          </Link>
+          <BackButton />
         </header>
 
         <main className="animate-fade-in p-6">

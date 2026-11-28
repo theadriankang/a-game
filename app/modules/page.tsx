@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSessionUserId } from "@/lib/session";
 import { getModuleList, NUSMODS_ACAD_YEAR, type ModuleCondensed } from "@/lib/nusmods";
 import { trackSilently } from "@/lib/track";
+import { BackButton } from "@/components/back-button";
 
 type SearchParams = Promise<{ q?: string; page?: string }>;
 
@@ -88,19 +89,18 @@ export default async function ModulesPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="min-h-screen bg-page text-text0">
-      <header className="border-b border-border bg-surface px-7 py-4">
-        <Link
-          href="/planner"
-          className="text-[12.5px] font-medium text-text3 transition-colors hover:text-text1"
-        >
-          ← Back to planner
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">Modules</h1>
-        <p className="mt-0.5 text-[13px] text-text3">
-          {modules
-            ? `${modules.length.toLocaleString()} modules offered in AY ${NUSMODS_ACAD_YEAR}. Search by code or title.`
-            : `Search by code or title.`}
-        </p>
+      <header className="border-b border-border bg-surface px-6 py-4">
+        <div className="flex items-start justify-between gap-6">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Modules</h1>
+            <p className="mt-0.5 text-[13px] text-text3">
+              {modules
+                ? `${modules.length.toLocaleString()} modules offered in AY ${NUSMODS_ACAD_YEAR}. Search by code or title.`
+                : `Search by code or title.`}
+            </p>
+          </div>
+          <BackButton />
+        </div>
         <form action="/modules" method="get" className="mt-3 flex max-w-xl gap-2">
           <input
             type="search"

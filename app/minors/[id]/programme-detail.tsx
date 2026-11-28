@@ -4,6 +4,7 @@ import { closedReason, type GroupFit, type MinorFit } from "@/lib/minors/fit";
 import { prefixPattern } from "@/lib/minors/nudges";
 import type { MinorRequirementGroup } from "@/lib/minors/types";
 import { ProgressBar } from "../progress-bar";
+import { BackButton } from "@/components/back-button";
 
 type PlanStatus = "COMPLETED" | "PLANNED" | "RESERVED";
 type ModuleState = "done" | "planned" | "elsewhere" | "none";
@@ -18,17 +19,6 @@ const PAGE_WIDTH = "w-full";
 // The most columns the requirement cards may flow into (fewer when there are fewer cards or the window is narrower), so
 // that a wide window gives each card room instead of squeezing in more, narrower ones.
 const MAX_CARD_COLUMNS = 4;
-
-function BackButton() {
-  return (
-    <Link
-      href="/minors"
-      className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
-    >
-      Back to minors
-    </Link>
-  );
-}
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="text-[13px] font-semibold text-text1">{children}</h2>;
@@ -165,7 +155,7 @@ export function ProgrammeDetail({
     <div className="min-h-screen bg-bg">
       <div className="screen-scale">
         <header className="border-b border-border">
-          <div className={`${PAGE_WIDTH} flex items-start justify-between gap-4 px-6 py-4`}>
+          <div className={`${PAGE_WIDTH} flex items-start justify-between gap-6 px-6 py-4`}>
             <div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="rounded-full border border-border bg-seg-bg px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-text2">
@@ -178,7 +168,7 @@ export function ProgrammeDetail({
                 {programme.cohortNote ? ` · ${programme.cohortNote}` : ""}
               </p>
             </div>
-            <BackButton />
+            <BackButton href="/minors" label="Back to minors" />
           </div>
         </header>
 
@@ -333,7 +323,7 @@ export function ProgrammeDetail({
           </div>
 
           <div className="mt-8">
-            <BackButton />
+            <BackButton href="/minors" label="Back to minors" />
           </div>
         </main>
       </div>

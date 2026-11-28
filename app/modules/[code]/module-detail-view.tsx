@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { TagCloud } from "@/components/tag-cloud";
+import { BackButton } from "@/components/back-button";
 
 type AnalysisData = {
   summary: string;
@@ -55,9 +56,9 @@ const SEM_LABEL: Record<number, string> = { 1: "Semester 1", 2: "Semester 2", 3:
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-5">
-      <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text3">{title}</h2>
-      <div className="mt-3">{children}</div>
+    <section className="rounded-xl border border-border bg-surface p-6">
+      <h2 className="text-[13.5px] font-semibold uppercase tracking-wide text-text3">{title}</h2>
+      <div className="mt-3.5">{children}</div>
     </section>
   );
 }
@@ -114,216 +115,217 @@ export function ModuleDetailView(props: Props) {
 
   return (
     <div className="min-h-screen bg-page text-text0">
-      <header className="border-b border-border bg-surface px-7 py-4">
-        <Link
-          href="/planner"
-          className="text-[12.5px] font-medium text-text3 transition-colors hover:text-text1"
-        >
-          ← Back to planner
-        </Link>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">{moduleCode}</h1>
-          <span className="rounded-full border border-border bg-seg-bg px-2.5 py-0.5 text-[12px] font-semibold text-text2">
-            {mc} MC
-          </span>
-        </div>
-        <div className="mt-0.5 text-[15px] text-text1">{title}</div>
-        {department ? (
-          <div className="mt-1 text-[12.5px] text-text3">
-            {department}
-            {faculty ? ` · ${faculty}` : ""}
+      {/* Same step-up-with-the-window scaling as the Minors pages, so on a big screen the text and cards grow instead of
+          floating small in the middle. */}
+      <div className="screen-scale">
+        <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-3xl font-bold tracking-tight">{moduleCode}</h1>
+              <span className="rounded-full border border-border bg-seg-bg px-2.5 py-0.5 text-[13px] font-semibold text-text2">
+                {mc} MC
+              </span>
+            </div>
+            <div className="mt-1 text-[17px] text-text1">{title}</div>
+            {department ? (
+              <div className="mt-1 text-[13.5px] text-text3">
+                {department}
+                {faculty ? ` · ${faculty}` : ""}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </header>
+          <BackButton />
+        </header>
 
-      <div className="mx-auto max-w-5xl px-7 pt-7">
-        <section className="rounded-xl border border-border bg-surface p-5">
-          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text3">
-            Prerequisite path
-          </h2>
-          <div className="mt-4">
-            <PrereqFlowDiagram
-              moduleCode={moduleCode}
-              prereqCodes={prereqCodes}
-              inPlanPrereqCodes={inPlanPrereqCodes}
-              unlocks={unlocks}
-            />
-          </div>
-        </section>
-      </div>
-
-      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-5 p-7 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-5">
-          <Card title="Overview">
-            {description ? (
-              <p className="text-[13.5px] leading-relaxed text-text1">{description}</p>
-            ) : (
-              <p className="text-[13px] italic text-text3">
-                No description published for this module.
-              </p>
-            )}
-          </Card>
-
-          <Card title="Requirements">
-            <dl className="flex flex-col gap-3 text-[13px]">
-              <div>
-                <dt className="font-semibold text-text2">Prerequisites</dt>
-                <dd className="mt-1 text-text1">
-                  {prereqSummary ?? <span className="italic text-text3">None</span>}
-                </dd>
-                {prereqNote ? <p className="mt-1 text-[12px] leading-snug text-text3">{prereqNote}</p> : null}
-                {prereqCodes.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {prereqCodes.map((code) => (
-                      <Link
-                        key={code}
-                        href={`/modules/${code}`}
-                        className="rounded-full border border-border bg-seg-bg px-2.5 py-1 text-[12px] font-semibold text-text1 transition-colors hover:border-accent hover:text-accent"
-                      >
-                        {code}
-                      </Link>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-              {corequisite ? (
-                <div>
-                  <dt className="font-semibold text-text2">Corequisite</dt>
-                  <dd className="mt-1 text-text1">{corequisite}</dd>
-                </div>
-              ) : null}
-              <div>
-                <dt className="font-semibold text-text2">Preclusion</dt>
-                <dd className="mt-1 text-text1">
-                  {preclusion ?? <span className="italic text-text3">None</span>}
-                </dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card title="Workload">
-            {workload ? (
-              <div className="flex flex-col gap-2.5">
-                {workload.map((hrs, i) =>
-                  hrs > 0 || WORKLOAD_LABELS[i] ? (
-                    <div key={i} className="flex items-center gap-3">
-                      <div className="w-20 shrink-0 text-[12.5px] text-text2">
-                        {WORKLOAD_LABELS[i] ?? "Other"}
-                      </div>
-                      <div className="h-2 flex-1 rounded-full bg-seg-bg">
-                        <div
-                          className="h-full rounded-full bg-accent"
-                          style={{ width: `${(hrs / maxWorkload) * 100}%` }}
-                        />
-                      </div>
-                      <div className="w-10 shrink-0 text-right text-[12.5px] tabular-nums text-text2">
-                        {hrs}h
-                      </div>
-                    </div>
-                  ) : null
-                )}
-                <p className="mt-1 text-[11.5px] text-text3">Hours per week, as published by NUSMods.</p>
-              </div>
-            ) : (
-              <p className="text-[13px] italic text-text3">No workload breakdown published.</p>
-            )}
-          </Card>
+        <div className="mx-auto max-w-7xl px-7 pt-7">
+          <section className="rounded-xl border border-border bg-surface p-6">
+            <h2 className="text-[13.5px] font-semibold uppercase tracking-wide text-text3">
+              Prerequisite path
+            </h2>
+            <div className="mt-4">
+              <PrereqFlowDiagram
+                moduleCode={moduleCode}
+                prereqCodes={prereqCodes}
+                inPlanPrereqCodes={inPlanPrereqCodes}
+                unlocks={unlocks}
+              />
+            </div>
+          </section>
         </div>
 
-        <div className="flex flex-col gap-5">
-          <Card title="Availability">
-            {semesterData.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                {semesterData.map((s) => (
-                  <div key={s.semester} className="rounded-lg border border-border bg-seg-bg p-3">
-                    <div className="text-[13px] font-semibold">
-                      {SEM_LABEL[s.semester] ?? `Semester ${s.semester}`}
-                    </div>
-                    {s.examDate ? (
-                      <div className="mt-1 text-[12px] text-text2">
-                        Exam: {new Date(s.examDate).toLocaleString("en-SG", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                        {s.examDuration ? ` · ${s.examDuration} min` : ""}
-                      </div>
-                    ) : (
-                      <div className="mt-1 text-[12px] italic text-text3">No exam, or not yet set.</div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[13px] italic text-text3">Not offered this academic year.</p>
-            )}
-          </Card>
-
-          <Card title="Community signal">
-            {analysis ? (
-              <div className="flex flex-col gap-2.5">
-                <p className="text-[13px] leading-relaxed text-text1">{analysis.summary}</p>
-                {analysis.status === "THIN_DATA" ? (
-                  <p className="italic text-text3 text-[12px]">
-                    Not much public discussion found for this one.
-                  </p>
-                ) : null}
-                {analysis.tags.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {analysis.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-seg-bg px-2.5 py-1 text-[11.5px] font-medium text-text2"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                {/* Prefer the larger, more granular keyword set for the
-                    cloud; fall back to the curated tags for reports made
-                    before KEYWORDS existed. */}
-                {(analysis.keywords?.length ?? 0) > 0 || analysis.tags.length > 0 ? (
-                  <div className="rounded-lg border border-border bg-page/60">
-                    <TagCloud
-                      words={
-                        analysis.keywords && analysis.keywords.length > 0
-                          ? analysis.keywords
-                          : analysis.tags
-                      }
-                      weights={
-                        analysis.keywords && analysis.keywords.length > 0
-                          ? analysis.keywordWeights
-                          : analysis.tagWeights
-                      }
-                    />
-                  </div>
-                ) : null}
-                {analysis.sources.length > 0 ? (
-                  <div className="mt-1 flex flex-col gap-0.5">
-                    {analysis.sources.map((src) => (
-                      <span key={src} className="truncate text-[11px] text-text3">
-                        {src}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                <p className="mt-1 text-[11px] text-text3">
-                  AI-synthesized from public discussion, not an official rating · Analyzed by{" "}
-                  {analysis.provider === "SOCLAAS" ? "SoCLaaS" : "Claude"}
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-7 lg:grid-cols-[1fr_380px]">
+          <div className="flex flex-col gap-6">
+            <Card title="Overview">
+              {description ? (
+                <p className="text-[15px] leading-relaxed text-text1">{description}</p>
+              ) : (
+                <p className="text-[14px] italic text-text3">
+                  No description published for this module.
                 </p>
-              </div>
-            ) : pending ? (
-              <p className="text-[13px] text-text2">Analysis queued - check back soon.</p>
-            ) : (
-              <button
-                onClick={requestAnalysis}
-                disabled={requesting}
-                className="text-[13px] font-semibold text-accent hover:underline disabled:opacity-50"
-              >
-                {requesting ? "Queuing…" : "Request analysis"}
-              </button>
-            )}
-          </Card>
+              )}
+            </Card>
+
+            <Card title="Requirements">
+              <dl className="flex flex-col gap-4 text-[14.5px]">
+                <div>
+                  <dt className="font-semibold text-text2">Prerequisites</dt>
+                  <dd className="mt-1 text-text1">
+                    {prereqSummary ?? <span className="italic text-text3">None</span>}
+                  </dd>
+                  {prereqNote ? <p className="mt-1 text-[13px] leading-snug text-text3">{prereqNote}</p> : null}
+                  {prereqCodes.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {prereqCodes.map((code) => (
+                        <Link
+                          key={code}
+                          href={`/modules/${code}`}
+                          className="rounded-full border border-border bg-seg-bg px-3 py-1 text-[13px] font-semibold text-text1 transition-colors hover:border-accent hover:text-accent"
+                        >
+                          {code}
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                {corequisite ? (
+                  <div>
+                    <dt className="font-semibold text-text2">Corequisite</dt>
+                    <dd className="mt-1 text-text1">{corequisite}</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt className="font-semibold text-text2">Preclusion</dt>
+                  <dd className="mt-1 text-text1">
+                    {preclusion ?? <span className="italic text-text3">None</span>}
+                  </dd>
+                </div>
+              </dl>
+            </Card>
+
+            <Card title="Workload">
+              {workload ? (
+                <div className="flex flex-col gap-3">
+                  {workload.map((hrs, i) =>
+                    hrs > 0 || WORKLOAD_LABELS[i] ? (
+                      <div key={i} className="flex items-center gap-3">
+                        <div className="w-24 shrink-0 text-[14px] text-text2">
+                          {WORKLOAD_LABELS[i] ?? "Other"}
+                        </div>
+                        <div className="h-2.5 flex-1 rounded-full bg-seg-bg">
+                          <div
+                            className="h-full rounded-full bg-accent"
+                            style={{ width: `${(hrs / maxWorkload) * 100}%` }}
+                          />
+                        </div>
+                        <div className="w-12 shrink-0 text-right text-[14px] tabular-nums text-text2">
+                          {hrs}h
+                        </div>
+                      </div>
+                    ) : null
+                  )}
+                  <p className="mt-1 text-[12.5px] text-text3">Hours per week, as published by NUSMods.</p>
+                </div>
+              ) : (
+                <p className="text-[14px] italic text-text3">No workload breakdown published.</p>
+              )}
+            </Card>
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <Card title="Availability">
+              {semesterData.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                  {semesterData.map((s) => (
+                    <div key={s.semester} className="rounded-lg border border-border bg-seg-bg p-3.5">
+                      <div className="text-[14.5px] font-semibold">
+                        {SEM_LABEL[s.semester] ?? `Semester ${s.semester}`}
+                      </div>
+                      {s.examDate ? (
+                        <div className="mt-1 text-[13px] text-text2">
+                          Exam: {new Date(s.examDate).toLocaleString("en-SG", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                          {s.examDuration ? ` · ${s.examDuration} min` : ""}
+                        </div>
+                      ) : (
+                        <div className="mt-1 text-[13px] italic text-text3">No exam, or not yet set.</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[14px] italic text-text3">Not offered this academic year.</p>
+              )}
+            </Card>
+
+            <Card title="Community signal">
+              {analysis ? (
+                <div className="flex flex-col gap-2.5">
+                  <p className="text-[14.5px] leading-relaxed text-text1">{analysis.summary}</p>
+                  {analysis.status === "THIN_DATA" ? (
+                    <p className="italic text-text3 text-[13px]">
+                      Not much public discussion found for this one.
+                    </p>
+                  ) : null}
+                  {analysis.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {analysis.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-seg-bg px-2.5 py-1 text-[12.5px] font-medium text-text2"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {/* Prefer the larger, more granular keyword set for the
+                      cloud; fall back to the curated tags for reports made
+                      before KEYWORDS existed. */}
+                  {(analysis.keywords?.length ?? 0) > 0 || analysis.tags.length > 0 ? (
+                    <div className="rounded-lg border border-border bg-page/60">
+                      <TagCloud
+                        words={
+                          analysis.keywords && analysis.keywords.length > 0
+                            ? analysis.keywords
+                            : analysis.tags
+                        }
+                        weights={
+                          analysis.keywords && analysis.keywords.length > 0
+                            ? analysis.keywordWeights
+                            : analysis.tagWeights
+                        }
+                      />
+                    </div>
+                  ) : null}
+                  {analysis.sources.length > 0 ? (
+                    <div className="mt-1 flex flex-col gap-0.5">
+                      {analysis.sources.map((src) => (
+                        <span key={src} className="truncate text-[12px] text-text3">
+                          {src}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <p className="mt-1 text-[12px] text-text3">
+                    AI-synthesized from public discussion, not an official rating · Analyzed by{" "}
+                    {analysis.provider === "SOCLAAS" ? "SoCLaaS" : "Claude"}
+                  </p>
+                </div>
+              ) : pending ? (
+                <p className="text-[14px] text-text2">Analysis queued - check back soon.</p>
+              ) : (
+                <button
+                  onClick={requestAnalysis}
+                  disabled={requesting}
+                  className="text-[14px] font-semibold text-accent hover:underline disabled:opacity-50"
+                >
+                  {requesting ? "Queuing…" : "Request analysis"}
+                </button>
+              )}
+            </Card>
+          </div>
         </div>
       </div>
     </div>
@@ -365,18 +367,29 @@ function PrereqFlowDiagram({
 
       const containerRect = container.getBoundingClientRect();
       setSize({ width: container.scrollWidth, height: container.scrollHeight });
+      // The page sits in a .screen-scale (CSS zoom) wrapper: bounding rects come back zoomed, but the SVG draws in the
+      // container's own unzoomed pixels, so every measured offset is divided back down by the zoom.
+      const zoom = container.offsetWidth > 0 ? containerRect.width / container.offsetWidth : 1;
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return {
+          left: (r.left - containerRect.left) / zoom,
+          right: (r.right - containerRect.left) / zoom,
+          midY: (r.top + r.height / 2 - containerRect.top) / zoom,
+        };
+      };
 
-      const centerRect = center.getBoundingClientRect();
-      const centerY = centerRect.top + centerRect.height / 2 - containerRect.top;
-      const centerLeftX = centerRect.left - containerRect.left;
-      const centerRightX = centerRect.right - containerRect.left;
+      const centerBox = box(center);
+      const centerY = centerBox.midY;
+      const centerLeftX = centerBox.left;
+      const centerRightX = centerBox.right;
 
       const next: { id: string; d: string }[] = [];
 
       leftRefs.current.forEach((el, code) => {
-        const r = el.getBoundingClientRect();
-        const fromX = r.right - containerRect.left;
-        const fromY = r.top + r.height / 2 - containerRect.top;
+        const r = box(el);
+        const fromX = r.right;
+        const fromY = r.midY;
         const midX = (fromX + centerLeftX) / 2;
         next.push({
           id: `l-${code}`,
@@ -385,9 +398,9 @@ function PrereqFlowDiagram({
       });
 
       rightRefs.current.forEach((el, code) => {
-        const r = el.getBoundingClientRect();
-        const toX = r.left - containerRect.left;
-        const toY = r.top + r.height / 2 - containerRect.top;
+        const r = box(el);
+        const toX = r.left;
+        const toY = r.midY;
         const midX = (centerRightX + toX) / 2;
         next.push({
           id: `r-${code}`,
@@ -405,7 +418,7 @@ function PrereqFlowDiagram({
 
   if (prereqCodes.length === 0 && unlocks.length === 0) {
     return (
-      <p className="text-[13px] italic text-text3">
+      <p className="text-[14px] italic text-text3">
         No prerequisites, and nothing in your plan depends on this module yet.
       </p>
     );
@@ -430,7 +443,7 @@ function PrereqFlowDiagram({
       <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <div className="flex flex-col items-end justify-center gap-2.5">
           {prereqCodes.length === 0 ? (
-            <div className="text-[11.5px] italic text-text3">No prerequisites</div>
+            <div className="text-[13px] italic text-text3">No prerequisites</div>
           ) : (
             prereqCodes.map((code) => (
               <Link
@@ -441,7 +454,7 @@ function PrereqFlowDiagram({
                   else leftRefs.current.delete(code);
                 }}
                 title={inPlanSet.has(code) ? "Already in your plan" : "Not yet in your plan"}
-                className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors ${
                   inPlanSet.has(code)
                     ? "border-accent bg-page text-accent"
                     : "border-border bg-seg-bg text-text2 hover:border-accent hover:text-accent"
@@ -455,14 +468,14 @@ function PrereqFlowDiagram({
 
         <div
           ref={centerRef}
-          className="whitespace-nowrap rounded-xl border-2 border-accent bg-accent px-5 py-3 text-center text-[14px] font-bold text-white"
+          className="whitespace-nowrap rounded-xl border-2 border-accent bg-accent px-6 py-3.5 text-center text-[16px] font-bold text-white"
         >
           {moduleCode}
         </div>
 
         <div className="flex flex-col items-start justify-center gap-2.5">
           {unlocks.length === 0 ? (
-            <div className="text-[11.5px] italic text-text3">
+            <div className="text-[13px] italic text-text3">
               Nothing in your plan depends on this yet
             </div>
           ) : (
@@ -475,7 +488,7 @@ function PrereqFlowDiagram({
                   else rightRefs.current.delete(u.moduleCode);
                 }}
                 title={u.label}
-                className="rounded-full border border-border bg-seg-bg px-3 py-1.5 text-[12px] font-semibold text-text2 transition-colors hover:border-accent hover:text-accent"
+                className="rounded-full border border-border bg-seg-bg px-3.5 py-1.5 text-[13.5px] font-semibold text-text2 transition-colors hover:border-accent hover:text-accent"
               >
                 {u.moduleCode}
               </Link>
