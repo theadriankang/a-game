@@ -12,12 +12,6 @@ import type { ProgrammeNudge, UnmetRequirement } from "@/lib/minors/nudges";
 const STORAGE_KEY = "a-game:dismissed-programme-nudges";
 const MAX_SHOWN = 2;
 
-const KIND_LABEL: Record<ProgrammeNudge["kind"], string> = {
-  minor: "Minor",
-  "second-major": "Second major",
-  specialisation: "Specialisation",
-};
-
 const keyOf = (n: ProgrammeNudge) => `${n.id}:${n.tier}`;
 
 function loadDismissed(): string[] {
@@ -42,31 +36,14 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-function Headline({ nudge }: { nudge: ProgrammeNudge }) {
+// The short status that sits beside the programme's name on its one-line row. The name already says whether it's a
+// Minor, Second Major or Focus Area, so there's no separate kind tag.
+function status(nudge: ProgrammeNudge): string {
+  const mc = `${nudge.countedMc}/${nudge.requiredMc} MC`;
   if (nudge.tier === "qualifies") {
-    return <>Your plan already covers the {nudge.label}</>;
+    return `Covered \u00b7 ${mc}${nudge.dependsOnPlanned ? " (some planned)" : ""}`;
   }
-  return (
-    <>
-      You&rsquo;re about {plural(nudge.modulesAway, "module")} from the {nudge.label}
-    </>
-  );
-}
-
-function Detail({ nudge }: { nudge: ProgrammeNudge }) {
-  if (nudge.tier === "qualifies") {
-    return (
-      <>
-        {nudge.countedMc}/{nudge.requiredMc} MC across what you&rsquo;ve completed and planned
-        {nudge.dependsOnPlanned ? ", some of it still planned" : ""}.
-      </>
-    );
-  }
-  return (
-    <>
-      {nudge.countedMc}/{nudge.requiredMc} MC so far. Still needs {nudge.requiredMc - nudge.countedMc} MC.
-    </>
-  );
+  return `About ${plural(nudge.modulesAway, "module")} away \u00b7 ${mc}`;
 }
 
 function RequirementLine({ requirement }: { requirement: UnmetRequirement }) {
@@ -159,26 +136,33 @@ function Steps({ nudge }: { nudge: ProgrammeNudge }) {
   );
 }
 
-// One nudge. An active one carries a dismiss button (`onDismiss`); one in the "dismissed" list has none and isn't
-// tinted green, so it reads as set aside rather than as news.
-function NudgeCard({ nudge, open, onDismiss }: { nudge: ProgrammeNudge; open: boolean; onDismiss?: () => void }) {
+// One nudge, collapsed to a single slim chip (the board lays them out side by side and wraps them): the programme, where the plan stands, and a toggle for the steps. They only take
+// space when asked for. An active one carries a dismiss button (`onDismiss`); one in the "dismissed" list has none and
+// isn't tinted green, so it reads as set aside rather than as news.
+function NudgeCard({ nudge, onDismiss }: { nudge: ProgrammeNudge; onDismiss?: () => void }) {
+  const [expanded, setExpanded] = useState(false);
   const done = nudge.tier === "qualifies" && !!onDismiss;
   return (
-    <div className={`rounded-lg border px-3 py-2.5 ${done ? "border-green-border bg-green-bg" : "border-border bg-surface"}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded-full border border-border bg-seg-bg px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-text2">
-              {KIND_LABEL[nudge.kind]}
+    <div
+      className={`rounded-lg border ${expanded ? "w-full" : "max-w-full"} ${
+        done ? "border-green-border bg-green-bg" : "border-border bg-surface"
+      }`}
+    >
+      <div className="flex items-center gap-2 pr-3">
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 pl-3 text-left"
+        >
+          <span className={`text-[13px] font-semibold ${done ? "text-green" : "text-text1"}`}>{nudge.label}</span>
+          <span className="text-[12px] text-text2">{status(nudge)}</span>
+          <span className="ml-auto whitespace-nowrap text-[12px] font-semibold text-accent">
+            How to go ahead{" "}
+            <span aria-hidden className="inline-block text-[10px] transition-transform duration-150" style={{ transform: expanded ? "rotate(90deg)" : undefined }}>
+              &#9656;
             </span>
-            <span className={`text-[13px] font-semibold ${done ? "text-green" : "text-text1"}`}>
-              <Headline nudge={nudge} />
-            </span>
-          </div>
-          <div className="mt-0.5 text-[12px] leading-snug text-text2">
-            <Detail nudge={nudge} />
-          </div>
-        </div>
+          </span>
+        </button>
         {onDismiss ? (
           <button
             onClick={onDismiss}
@@ -190,10 +174,11 @@ function NudgeCard({ nudge, open, onDismiss }: { nudge: ProgrammeNudge; open: bo
           </button>
         ) : null}
       </div>
-      <details className="mt-1.5" open={open}>
-        <summary className="cursor-pointer text-[12px] font-semibold text-accent">How to go ahead</summary>
-        <Steps nudge={nudge} />
-      </details>
+      {expanded ? (
+        <div className="max-w-3xl px-3 pb-2.5">
+          <Steps nudge={nudge} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -224,34 +209,33 @@ export function ProgrammeNudges({ nudges }: { nudges: ProgrammeNudge[] }) {
     saveDismissed(next);
   }
 
+  // The nudges sit side by side and only drop to the next row once the current one is full. A card whose steps are open
+  // takes a whole row to itself.
   return (
-    <div className="mb-4 flex max-w-3xl flex-col gap-2" aria-label="Programmes you're close to">
-      {shown.map((nudge, index) => (
-        <NudgeCard key={nudge.id} nudge={nudge} open={index === 0} onDismiss={() => dismiss(nudge)} />
+    <div className="mb-3 flex flex-wrap items-start gap-1.5" aria-label="Programmes you're close to">
+      {shown.map((nudge) => (
+        <NudgeCard key={nudge.id} nudge={nudge} onDismiss={() => dismiss(nudge)} />
       ))}
       {moreCount > 0 ? (
-        <Link href="/pathways" className="text-[12px] font-semibold text-accent hover:underline">
+        <Link href="/pathways" className="self-center px-1 text-[12px] font-semibold text-accent hover:underline">
           {moreCount} more within reach
         </Link>
       ) : null}
-
       {/* Stays even when every nudge is dismissed, so they can always be looked at again. */}
       {hidden.length > 0 ? (
-        <div>
-          <button
-            onClick={() => setShowDismissed((v) => !v)}
-            aria-expanded={showDismissed}
-            className="text-[12px] font-semibold text-text2 transition-colors duration-150 hover:text-accent"
-          >
-            {showDismissed ? "Hide" : "Show"} {hidden.length} dismissed
-          </button>
-          {showDismissed ? (
-            <div className="mt-2 flex flex-col gap-2">
-              {hidden.map((nudge) => (
-                <NudgeCard key={nudge.id} nudge={nudge} open={false} />
-              ))}
-            </div>
-          ) : null}
+        <button
+          onClick={() => setShowDismissed((v) => !v)}
+          aria-expanded={showDismissed}
+          className="self-center px-1 text-[12px] font-semibold text-text2 transition-colors duration-150 hover:text-accent"
+        >
+          {showDismissed ? "Hide" : "Show"} {hidden.length} dismissed
+        </button>
+      ) : null}
+      {showDismissed && hidden.length > 0 ? (
+        <div className="flex w-full flex-wrap items-start gap-1.5">
+          {hidden.map((nudge) => (
+            <NudgeCard key={nudge.id} nudge={nudge} />
+          ))}
         </div>
       ) : null}
     </div>
