@@ -5,9 +5,11 @@ import { prefixPattern } from "@/lib/minors/nudges";
 import type { MinorRequirementGroup } from "@/lib/minors/types";
 import { ProgressBar } from "../progress-bar";
 import { BackButton } from "@/components/back-button";
+import { AddToPlanner } from "../add-to-planner";
 
 type PlanStatus = "COMPLETED" | "PLANNED" | "RESERVED";
-type ModuleState = "done" | "planned" | "elsewhere" | "none";
+// "reserved" is in the planner's Reserved bin (no semester yet); it counts as planned.
+type ModuleState = "done" | "planned" | "reserved" | "elsewhere" | "none";
 
 const KIND_LABEL = { minor: "Minor", "second-major": "Second major", specialisation: "Specialisation" } as const;
 
@@ -25,8 +27,18 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 // One module a requirement accepts: its code and title (linked to its module page when NUSMods lists it this year),
-// and where it stands in the student's plan.
-function ModuleRow({ code, title, state }: { code: string; title?: string; state: ModuleState }) {
+// and where it stands in the student's plan. A module that isn't in the plan yet and can be taken gets an Add button.
+function ModuleRow({
+  code,
+  title,
+  state,
+  canAdd,
+}: {
+  code: string;
+  title?: string;
+  state: ModuleState;
+  canAdd: boolean;
+}) {
   const label = (
     <>
       <span className="font-semibold text-text1">{code}</span>
@@ -48,13 +60,27 @@ function ModuleRow({ code, title, state }: { code: string; title?: string; state
         <span className="shrink-0 font-semibold text-green">Done</span>
       ) : state === "planned" ? (
         <span className="shrink-0 font-semibold text-accent">Planned</span>
+      ) : state === "reserved" ? (
+        <span className="shrink-0 font-semibold text-accent" title="In the Reserved bin on your planner: drag it into a semester there">
+          Reserved
+        </span>
       ) : state === "elsewhere" ? (
         <span className="shrink-0 text-text3" title="In your plan, but counted toward another requirement of this programme">
           In your plan
         </span>
+      ) : // A module NUSMods has no record of this year (no title) can't be added.
+      state === "none" && canAdd && title ? (
+        <span className="shrink-0">
+          <AddToPlanner codes={[code]} label="Add" look="module" title={`Add ${code} to the Reserved bin on your planner`} />
+        </span>
       ) : null}
     </li>
   );
+}
+
+// The modules of a "take all of these" requirement that can still be added: not in the plan yet, and offered this year.
+function addableCodes(mandatory: string[] | undefined, statusByCode: Record<string, PlanStatus>, titles: Record<string, string>) {
+  return (mandatory ?? []).filter((code) => !statusByCode[code] && titles[code]);
 }
 
 function Requirement({
@@ -62,11 +88,16 @@ function Requirement({
   progress,
   statusByCode,
   titles,
+  canAdd,
+  mandatory,
 }: {
   group: MinorRequirementGroup;
   progress: GroupFit;
   statusByCode: Record<string, PlanStatus>;
   titles: Record<string, string>;
+  canAdd: boolean;
+  // Set when every module listed is needed (see src/lib/minors/mandatory.ts).
+  mandatory: string[] | undefined;
 }) {
   const counted = new Set(progress.matchedCodes.map((c) => c.toUpperCase()));
   const listed = group.moduleCodes ?? [];
@@ -80,8 +111,10 @@ function Requirement({
     const status = statusByCode[code];
     if (!status) return "none";
     if (!counted.has(code)) return "elsewhere";
-    return status === "COMPLETED" ? "done" : "planned";
+    return status === "COMPLETED" ? "done" : status === "RESERVED" ? "reserved" : "planned";
   };
+  // With one module missing its own Add button says it all; "add all" is for when there are several.
+  const missing = canAdd ? addableCodes(mandatory, statusByCode, titles) : [];
 
   return (
     <section className="mb-3 break-inside-avoid rounded-xl border border-border bg-surface p-4">
@@ -95,11 +128,21 @@ function Requirement({
 
       {listed.length > 0 ? (
         <>
-          <div className="mt-2 text-[10.5px] font-semibold uppercase tracking-wide text-text3">Modules that count</div>
+          <div className="mt-2 flex items-baseline justify-between gap-3">
+            <div className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">Modules that count</div>
+            {missing.length > 1 ? (
+              <AddToPlanner
+                codes={missing}
+                label={`Add all ${missing.length}`}
+                look="group"
+                title="Every module here is needed. They go in the Reserved bin on your planner."
+              />
+            ) : null}
+          </div>
           {/* As many columns as the card is wide enough for, so a long list fills a wide card instead of running down it. */}
           <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(15rem,100%),1fr))] gap-x-6 gap-y-1">
             {listed.map((code) => (
-              <ModuleRow key={code} code={code} title={titles[code]} state={stateOf(code)} />
+              <ModuleRow key={code} code={code} title={titles[code]} state={stateOf(code)} canAdd={canAdd} />
             ))}
           </ul>
         </>
@@ -131,12 +174,23 @@ export function ProgrammeDetail({
   fit,
   statusByCode,
   titles,
+  canAdd,
+  mandatoryByGroup,
 }: {
   fit: MinorFit;
   statusByCode: Record<string, PlanStatus>;
   titles: Record<string, string>;
+  // Whether modules can be added to the planner from here (not for a programme the student can't take).
+  canAdd: boolean;
+  // For each requirement that can only be met by taking every module it lists, those modules.
+  mandatoryByGroup: Record<string, string[]>;
 }) {
   const programme = fit.minor;
+  // Every module of the "take all of these" requirements that isn't in the plan yet, for the one button that adds
+  // them all. Where there's a choice of modules, adding is left to the student, one at a time.
+  const missingRequired = canAdd
+    ? [...new Set(Object.values(mandatoryByGroup).flatMap((codes) => addableCodes(codes, statusByCode, titles)))]
+    : [];
   const closeness = assessCloseness(fit);
   const kind = programme.kind ?? "minor";
   const reason = closedReason(fit);
@@ -205,6 +259,27 @@ export function ProgrammeDetail({
                 You can&rsquo;t take this one. {reason}
               </div>
             ) : null}
+            {canAdd ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-3">
+                <p className="min-w-[14rem] flex-1 text-[12px] text-text3">
+                  Added modules go in the Reserved bin on your planner, and you drag them into a semester there.
+                  {missingRequired.length > 0
+                    ? " The button adds every module with no alternative; where there's a choice, add the ones you want below."
+                    : ""}{" "}
+                  <Link href="/planner" className="font-semibold text-accent hover:underline">
+                    Open planner
+                  </Link>
+                </p>
+                {missingRequired.length > 0 ? (
+                  <AddToPlanner
+                    codes={missingRequired}
+                    label={`Add the ${missingRequired.length} required module${missingRequired.length === 1 ? "" : "s"} to my planner`}
+                    look="programme"
+                    title="They go in the Reserved bin on your planner"
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
@@ -212,7 +287,8 @@ export function ProgrammeDetail({
               <SectionTitle>
                 What it requires
                 <span className="ml-2 text-[11px] font-normal text-text3">
-                  Done = completed, Planned = in a semester still to come. Each module counts toward one requirement only.
+                  Done = completed, Planned = in a semester still to come, Reserved = in your planner&rsquo;s Reserved bin.
+                  Each module counts toward one requirement only.
                 </span>
               </SectionTitle>
               {/* One card per requirement, flowing into as many columns as the width allows (each at least 26rem), but never
@@ -225,7 +301,15 @@ export function ProgrammeDetail({
                 {programme.groups.map((group) => {
                   const progress = fit.groups.find((g) => g.groupId === group.id);
                   return progress ? (
-                    <Requirement key={group.id} group={group} progress={progress} statusByCode={statusByCode} titles={titles} />
+                    <Requirement
+                      key={group.id}
+                      group={group}
+                      progress={progress}
+                      statusByCode={statusByCode}
+                      titles={titles}
+                      canAdd={canAdd}
+                      mandatory={mandatoryByGroup[group.id]}
+                    />
                   ) : null;
                 })}
               </div>

@@ -3,6 +3,8 @@ import { getSessionUserId } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getProgrammes } from "@/lib/programmes/store";
 import { buildOverview } from "@/lib/minors/overview";
+import { addableByGroup } from "@/lib/minors/mandatory";
+import { getCurrentModuleFacts } from "@/lib/modules/credits";
 import { currentTerm, withDerivedStatus } from "@/lib/plan-status";
 import { PathwaysPanel } from "./pathways-panel";
 import { trackSilently } from "@/lib/track";
@@ -39,5 +41,27 @@ export default async function PathwaysPage() {
     user.matriculationYear
   );
 
-  return <PathwaysPanel overview={overview} />;
+  // What each card can add to the planner, per requirement: the modules it lists that are offered this year, and whether
+  // every one is needed or they are a choice (one query for every module: see getCurrentModuleFacts). A requirement that
+  // is only a pattern ("any CS3xxx") lists nothing, so it has nothing to add.
+  const open = [...overview.secondMajors, ...overview.minors, ...overview.specialisations].map((fit) => fit.minor);
+  const facts = await getCurrentModuleFacts(open.flatMap((programme) => programme.groups.flatMap((g) => g.moduleCodes ?? [])));
+  const addableByProgramme = Object.fromEntries(open.map((programme) => [programme.id, addableByGroup(programme, facts)]));
+  // Titles for the requirements with more than one module to offer, which a card lists when asking which to add.
+  const titleByCode: Record<string, string> = {};
+  for (const byGroup of Object.values(addableByProgramme)) {
+    for (const { codes } of Object.values(byGroup)) {
+      if (codes.length > 1) for (const code of codes) titleByCode[code] = facts[code].title;
+    }
+  }
+
+  return (
+    <PathwaysPanel
+      overview={overview}
+      addableByProgramme={addableByProgramme}
+      titleByCode={titleByCode}
+      // Every module the plan holds, so a card only offers the ones that aren't in it yet.
+      inPlanCodes={entries.flatMap((e) => (e.moduleCode ? [e.moduleCode.toUpperCase()] : []))}
+    />
+  );
 }

@@ -3,10 +3,7 @@ import { z } from "zod";
 import { getSessionUserId } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { dbErrorResponse } from "@/lib/api-error";
-import { enqueueAnalysis, processAnalysisRequest } from "@/lib/module-analysis";
-import { isCompulsoryModuleCode } from "@/lib/degree-requirements/bucket";
-import { getDegreeStructureForProgramme } from "@/lib/degree-requirements/registry";
-import { AnalysisTrigger } from "@prisma/client";
+import { processAnalysisRequest, queueAnalysisForAddedModules } from "@/lib/module-analysis";
 import { duplicateMessage, findDuplicateEntry } from "@/lib/planner-duplicates";
 
 // after() below keeps this function alive past the point the response is
@@ -105,31 +102,19 @@ export async function POST(request: Request) {
     if (moduleCode) {
       // Awaited (not fire-and-forget) - a serverless function can be torn
       // down right after the response is sent, which would kill a
-      // detached promise before it finishes. This is just two fast DB
+      // detached promise before it finishes. This is just a few fast DB
       // reads/writes (no Anthropic call), so the extra wait is negligible.
-      try {
-        const user = await prisma.user.findUnique({ where: { id: userId } });
-        const degreeStructure = getDegreeStructureForProgramme(user?.programme);
-        const queued = await enqueueAnalysis(
-          moduleCode,
-          isCompulsoryModuleCode(moduleCode, degreeStructure)
-            ? AnalysisTrigger.AUTO_COMPULSORY
-            : AnalysisTrigger.AUTO_PLANNED
-        );
+      const [queued] = await queueAnalysisForAddedModules(userId, [moduleCode]);
 
-        // enqueueAnalysis returns null when the module's already cached
-        // or another request is already in flight for it - nothing to
-        // kick off in that case. Otherwise, run the research ourselves
-        // right after the response goes out, rather than leaving this
-        // request to wait for the next cron tick (which on Vercel's
-        // Hobby plan might not come for almost 24h - see the cron
-        // route's own comment on why that's a backstop now, not the
-        // primary path).
-        if (queued) {
-          after(() => processAnalysisRequest(queued.id, moduleCode, queued.userId));
-        }
-      } catch (error) {
-        console.error(`Failed to enqueue analysis for ${moduleCode}:`, error);
+      // Nothing comes back when the module's already cached or another
+      // request is already in flight for it - nothing to kick off in that
+      // case. Otherwise, run the research ourselves right after the
+      // response goes out, rather than leaving this request to wait for
+      // the next cron tick (which on Vercel's Hobby plan might not come
+      // for almost 24h - see the cron route's own comment on why that's a
+      // backstop now, not the primary path).
+      if (queued) {
+        after(() => processAnalysisRequest(queued.id, moduleCode, queued.userId));
       }
     }
 

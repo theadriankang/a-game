@@ -6,7 +6,9 @@ import { closedReason, type MinorFit } from "@/lib/minors/fit";
 import { assessCloseness, type Closeness } from "@/lib/minors/closeness";
 import { FACULTIES, facultyOf } from "@/lib/minors/faculty";
 import type { ProgrammeOverview } from "@/lib/minors/overview";
+import type { Addable } from "@/lib/minors/mandatory";
 import { ProgressBar } from "./progress-bar";
+import { AddToPlanner, PickModulesToAdd } from "./add-to-planner";
 import { BackButton } from "@/components/back-button";
 
 // Every card of a kind is the same height, so a row of cards lines up and opening "How to declare" on one never shifts
@@ -19,11 +21,30 @@ const CARD_HEIGHT: Record<Kind, string> = {
 };
 
 // Memoised: typing in the search box re-renders the panel, and cards that stay in the list shouldn't redo their work.
-const FitCard = memo(function FitCard({ fit }: { fit: MinorFit }) {
+const FitCard = memo(function FitCard({
+  fit,
+  addable,
+  titles,
+  inPlan,
+}: {
+  fit: MinorFit;
+  // For each requirement that lists modules (group id -> what it offers): the modules, and whether all of them are needed
+  // or they are a choice. Which of them are already in the plan is worked out here, from `inPlan`.
+  addable: Record<string, Addable>;
+  // Titles of those modules, for the list shown when a requirement has several to add.
+  titles: Record<string, string>;
+  // Every module the plan holds.
+  inPlan: ReadonlySet<string>;
+}) {
   const done = fit.totalCompletedMc;
   const planned = fit.totalPlannedMc;
   const required = fit.totalRequiredMc;
   const closeness = assessCloseness(fit);
+  // A requirement that accepts a pattern ("any AN module at level 3000") has no list to pick from: its + searches instead.
+  const acceptsPattern = (groupId: string) => (fit.minor.groups.find((x) => x.id === groupId)?.codePrefixes?.length ?? 0) > 0;
+  // Whether this card has any requirement with modules to add. If it does, every row keeps a slot for the + button (empty
+  // where there's nothing to add), so the MC counts stay in one column and nothing shifts when a row's modules are added.
+  const hasAddable = Object.keys(addable).length > 0 || fit.groups.some((g) => acceptsPattern(g.groupId));
   return (
     <div
       className={`animate-fade-slide-in flex flex-col overflow-y-auto rounded-xl border border-border bg-surface p-4 ${CARD_HEIGHT[fit.minor.kind ?? "minor"]}`}
@@ -54,12 +75,44 @@ const FitCard = memo(function FitCard({ fit }: { fit: MinorFit }) {
         {fit.groups.map((g) => {
           const total = g.completedMc + g.plannedMc;
           const met = total >= g.requiredMc;
+          // The modules the + button offers: those of the requirement not in the plan yet. Where it's a choice and the
+          // requirement is already met, nothing is offered: more would only overshoot it.
+          const offer = addable[g.groupId];
+          const missing = offer && (offer.all || !met) ? offer.codes.filter((code) => !inPlan.has(code)) : [];
+          const searchable = !met && acceptsPattern(g.groupId);
           return (
             <div key={g.groupId} className="text-[12px]">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-2">
                 <span className={met ? "text-text1" : "text-text2"}>{g.label}</span>
-                <span className={met ? "font-semibold text-accent" : "text-text3"}>
-                  {total}/{g.requiredMc} MC
+                <span className="inline-flex shrink-0 items-center gap-1.5">
+                  <span className={met ? "font-semibold text-accent" : "text-text3"}>
+                    {total}/{g.requiredMc} MC
+                  </span>
+                  {hasAddable ? (
+                    <span className="inline-flex h-4 w-4 items-center justify-center">
+                      {/* One module is just added. With several, a small list asks which: all ticked to start when every
+                          one is needed, none when it's a choice. */}
+                      {missing.length === 1 ? (
+                        <AddToPlanner
+                          codes={missing}
+                          look="icon"
+                          label={`Add ${missing[0]} to the Reserved bin on your planner`}
+                        />
+                      ) : missing.length > 1 ? (
+                        <PickModulesToAdd
+                          modules={missing.map((code) => ({ code, title: titles[code] }))}
+                          startTicked={offer.all}
+                          hint={offer.all ? undefined : `Pick from these. Still needs ${g.requiredMc - total} MC.`}
+                        />
+                      ) : searchable ? (
+                        <PickModulesToAdd
+                          search={{ programmeId: fit.minor.id, groupId: g.groupId }}
+                          startTicked={false}
+                          hint={`Search the modules that count. Still needs ${g.requiredMc - total} MC.`}
+                        />
+                      ) : null}
+                    </span>
+                  ) : null}
                 </span>
               </div>
               {g.matchedCodes.length > 0 ? (
@@ -125,6 +178,9 @@ const FitCard = memo(function FitCard({ fit }: { fit: MinorFit }) {
 });
 
 type Kind = "minor" | "second-major" | "specialisation";
+
+// A stable "nothing to add", so a memoised card isn't handed a new empty object on every render.
+const NO_ADDABLE: Record<string, Addable> = {};
 
 // Top to bottom on the page: the biggest commitment first, then minors, then the specialisations inside the degree.
 const KINDS: { kind: Kind; title: string }[] = [
@@ -219,7 +275,23 @@ function ClosedPrograms({
 // One kind of programme: its heading and a grid of cards across the full width, as many columns as fit (each at least
 // 22rem) so a wide window gets cards of a sensible width rather than a few stretched ones. `total` is how many this
 // student has of the kind, so a filtered list can say "3 of 12".
-function Section({ kind, title, fits, total }: { kind: Kind; title: string; fits: MinorFit[]; total: number }) {
+function Section({
+  kind,
+  title,
+  fits,
+  total,
+  addableByProgramme,
+  titleByCode,
+  inPlan,
+}: {
+  kind: Kind;
+  title: string;
+  fits: MinorFit[];
+  total: number;
+  addableByProgramme: Record<string, Record<string, Addable>>;
+  titleByCode: Record<string, string>;
+  inPlan: ReadonlySet<string>;
+}) {
   return (
     <section>
       <div className="text-[13px] font-semibold text-text1">
@@ -234,7 +306,13 @@ function Section({ kind, title, fits, total }: { kind: Kind; title: string; fits
       </div>
       <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(22rem,100%),1fr))] gap-4">
         {fits.map((fit) => (
-          <FitCard key={fit.minor.id} fit={fit} />
+          <FitCard
+            key={fit.minor.id}
+            fit={fit}
+            addable={addableByProgramme[fit.minor.id] ?? NO_ADDABLE}
+            titles={titleByCode}
+            inPlan={inPlan}
+          />
         ))}
       </div>
     </section>
@@ -411,8 +489,23 @@ function FilterBar({
   );
 }
 
-export function PathwaysPanel({ overview }: { overview: ProgrammeOverview }) {
+export function PathwaysPanel({
+  overview,
+  addableByProgramme,
+  titleByCode,
+  inPlanCodes,
+}: {
+  overview: ProgrammeOverview;
+  // Per programme, what each of its requirements that lists modules offers to add (group id -> modules and whether all
+  // are needed).
+  addableByProgramme: Record<string, Record<string, Addable>>;
+  // Titles of the modules of those requirements that have more than one.
+  titleByCode: Record<string, string>;
+  // Every module code the plan holds, in capitals.
+  inPlanCodes: string[];
+}) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const inPlan = useMemo(() => new Set(inPlanCodes), [inPlanCodes]);
   // The search box stays responsive while the (many) cards catch up.
   const deferredQuery = useDeferredValue(filters.query);
 
@@ -470,7 +563,8 @@ export function PathwaysPanel({ overview }: { overview: ProgrammeOverview }) {
             <p className="mt-0.5 text-[13px] text-text3">
               The second majors, minors and specialisations open for your major, and how close your planned and
               completed modules already get you to each. A module that counts toward your degree can count toward one
-              of these too, and it&rsquo;s shown here automatically.
+              of these too, and it&rsquo;s shown here automatically. The + beside a requirement adds modules to the Reserved bin on
+              your planner, ready to drag into a semester: pick from its list, or search when it&rsquo;s open-ended.
             </p>
           </div>
           <BackButton />
@@ -522,7 +616,16 @@ export function PathwaysPanel({ overview }: { overview: ProgrammeOverview }) {
             {sections
               .filter((section) => section.fits.length > 0)
               .map(({ kind, title, fits, total: kindTotal }) => (
-                <Section key={kind} kind={kind} title={title} fits={fits} total={kindTotal} />
+                <Section
+                  key={kind}
+                  kind={kind}
+                  title={title}
+                  fits={fits}
+                  total={kindTotal}
+                  addableByProgramme={addableByProgramme}
+                  titleByCode={titleByCode}
+                  inPlan={inPlan}
+                />
               ))}
           </div>
 

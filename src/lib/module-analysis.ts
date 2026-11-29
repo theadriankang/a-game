@@ -3,6 +3,8 @@ import { NUSMODS_ACAD_YEAR, getModuleInfo } from "@/lib/nusmods";
 import { researchModule } from "@/lib/anthropic";
 import { researchModuleViaSoclaas } from "@/lib/soclaas";
 import { AnalysisStatus, AnalysisTrigger, LlmProvider } from "@prisma/client";
+import { isCompulsoryModuleCode } from "@/lib/degree-requirements/bucket";
+import { getDegreeStructureForProgramme } from "@/lib/degree-requirements/registry";
 
 /**
  * Resolves which LLM backend to actually use for one piece of research.
@@ -75,6 +77,37 @@ export async function enqueueAnalysis(
   return prisma.analysisRequest.create({
     data: { moduleCode, trigger, userId },
   });
+}
+
+/**
+ * Queues the community-signal report for modules that were just added to a student's plan (compulsory modules and
+ * anything else both qualify for the automatic, shared-cache tier). Returns the requests that still need researching,
+ * for the caller to run after its response has gone out (`after(() => processAnalysisRequest(...))`); a module whose
+ * report is already cached or already queued has nothing to run, and one that fails to queue is logged and skipped,
+ * because a failure here should never block adding the module.
+ */
+export async function queueAnalysisForAddedModules(userId: string, moduleCodes: string[]) {
+  const queued: { id: string; moduleCode: string; userId: string | null }[] = [];
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { programme: true } });
+    const degreeStructure = getDegreeStructureForProgramme(user?.programme);
+    for (const moduleCode of moduleCodes) {
+      try {
+        const request = await enqueueAnalysis(
+          moduleCode,
+          isCompulsoryModuleCode(moduleCode, degreeStructure)
+            ? AnalysisTrigger.AUTO_COMPULSORY
+            : AnalysisTrigger.AUTO_PLANNED
+        );
+        if (request) queued.push({ id: request.id, moduleCode, userId: request.userId });
+      } catch (error) {
+        console.error(`Failed to enqueue analysis for ${moduleCode}:`, error);
+      }
+    }
+  } catch (error) {
+    console.error("Failed to queue module analysis:", error);
+  }
+  return queued;
 }
 
 /**

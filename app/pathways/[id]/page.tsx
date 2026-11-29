@@ -3,6 +3,8 @@ import { getSessionUserId } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getProgrammes } from "@/lib/programmes/store";
 import { computeMinorFit } from "@/lib/minors/fit";
+import { mandatoryByGroup, mandatoryCandidates } from "@/lib/minors/mandatory";
+import { getCurrentModuleCredits } from "@/lib/modules/credits";
 import { getCurrentModuleTitles } from "@/lib/modules/titles";
 import { currentTerm, withDerivedStatus } from "@/lib/plan-status";
 import { trackSilently } from "@/lib/track";
@@ -52,5 +54,20 @@ export default async function ProgrammePage({ params }: RouteParams) {
     ...fit.groups.flatMap((g) => g.matchedCodes),
   ]);
 
-  return <ProgrammeDetail fit={fit} statusByCode={statusByCode} titles={titles} />;
+  // Adding to the planner is only offered for a programme the student can take. Of its requirements, the ones that
+  // can only be met by taking every module listed (rather than a choice between them) get an "add all" button, which
+  // needs each module's MC to tell.
+  const creditByCode = fit.eligible
+    ? await getCurrentModuleCredits(programme.groups.flatMap(mandatoryCandidates))
+    : {};
+
+  return (
+    <ProgrammeDetail
+      fit={fit}
+      statusByCode={statusByCode}
+      titles={titles}
+      canAdd={fit.eligible}
+      mandatoryByGroup={mandatoryByGroup(programme, creditByCode)}
+    />
+  );
 }
