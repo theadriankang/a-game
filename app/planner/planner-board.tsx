@@ -436,7 +436,7 @@ export function PlannerBoard({
       </header>
 
       <div className="flex flex-1 flex-col">
-        <main className="flex flex-1 flex-col overflow-x-auto p-5">
+        <main className="flex flex-1 flex-col p-5">
           <ProgrammeNudges nudges={programmeNudges} />
           {actionError ? (
             <div
@@ -530,6 +530,9 @@ export function PlannerBoard({
               ))}
             </div>
           ) : (
+          // Only the semester grid scrolls sideways; the banners and view toggle above stay put. The negative
+          // margins let the columns run to the screen edge instead of being clipped at main's padding.
+          <div className="-mx-5 -mb-5 flex flex-1 flex-col overflow-x-auto px-5 pb-5">
           <div className="relative flex flex-1 flex-col">
           <PrereqConnectorOverlay
             containerRef={gridRowRef}
@@ -771,6 +774,7 @@ export function PlannerBoard({
           >
             + Add another year
           </button>
+          </div>
           </div>
           </div>
           )}
