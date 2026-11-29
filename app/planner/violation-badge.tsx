@@ -125,7 +125,7 @@ export function ViolationBadge({ violations }: { violations: PrereqViolation[] }
                 // Hidden (but laid out, so it can be measured) until the position effect has run.
                 visibility: position ? "visible" : "hidden",
               }}
-              className="pointer-events-none fixed z-50 animate-fade-in rounded-lg border border-border bg-surface p-3 text-[13px] leading-relaxed text-text1 shadow-lg"
+              className="glass-surface pointer-events-none fixed z-50 animate-fade-in rounded-lg border border-border p-3 text-[13px] leading-relaxed text-text1 shadow-lg"
             >
               <ul className="flex flex-col gap-2.5">
                 {violations.map((v, i) => (

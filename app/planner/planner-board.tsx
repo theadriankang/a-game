@@ -365,8 +365,8 @@ export function PlannerBoard({
   const totalCompleted = buckets.reduce((sum, b) => sum + b.completedMc, 0);
 
   return (
-    <div className="flex min-h-screen flex-col bg-page text-text0">
-      <header className="flex items-center justify-between border-b border-border bg-surface px-7 py-4">
+    <div className="flex min-h-screen flex-col text-text0">
+      <header className="glass-surface flex items-center justify-between border-b border-border px-7 py-4">
         <div>
           <div className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">
             {degreeLabel}

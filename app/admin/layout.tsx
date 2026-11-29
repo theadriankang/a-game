@@ -11,8 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
 
   return (
-    <div className="min-h-screen bg-page text-text0">
-      <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">
+    <div className="min-h-screen text-text0">
+      <header className="glass-surface flex items-start justify-between gap-6 border-b border-border px-6 py-4">
         <div>
           <div className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">
             A-Game

@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { BackButton } from "@/components/back-button";
+import {
+  GLASS_TINTS,
+  applyGlassSettings,
+  readGlassSettings,
+  writeGlassSettings,
+  type GlassSettings,
+  type GlassTint,
+} from "@/lib/appearance";
 
 type LlmProvider = "ANTHROPIC" | "SOCLAAS";
 
@@ -20,6 +29,23 @@ export function SettingsPanel({ initialLlmProvider }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [settingUpWebhook, setSettingUpWebhook] = useState(false);
   const [webhookResult, setWebhookResult] = useState<string | null>(null);
+
+  // Appearance: theme comes from next-themes, glass comes from localStorage (see src/lib/appearance.ts).
+  // Both wait for a client mount before rendering real values, so the server-rendered markup (which knows
+  // neither) matches the first client render.
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [glass, setGlass] = useState<GlassSettings | null>(null);
+  useEffect(() => {
+    setMounted(true);
+    setGlass(readGlassSettings());
+  }, []);
+
+  function updateGlass(next: GlassSettings) {
+    setGlass(next);
+    writeGlassSettings(next);
+    applyGlassSettings(next);
+  }
 
   async function refreshStatus() {
     const res = await fetch("/api/telegram/status");
@@ -100,14 +126,113 @@ export function SettingsPanel({ initialLlmProvider }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-page text-text0">
-      <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">
+    <div className="min-h-screen text-text0">
+      <header className="glass-surface flex items-start justify-between gap-6 border-b border-border px-6 py-4">
         <div className="text-lg font-bold tracking-tight">Settings</div>
         <BackButton />
       </header>
 
       <div className="mx-auto max-w-lg p-7">
-        <div className="rounded-xl border border-border bg-surface p-4">
+        <div className="glass-surface rounded-xl border border-border p-4">
+          <div className="text-[14px] font-semibold text-text1">Appearance</div>
+          <p className="mt-1 text-[12.5px] text-text3">
+            Theme, and how glassy floating panels (like the prerequisite-check popover) look.
+          </p>
+
+          {!mounted || !glass ? (
+            <div className="mt-3 text-[12.5px] text-text3">Loading…</div>
+          ) : (
+            <div className="mt-3 flex flex-col gap-4">
+              <div>
+                <div className="text-[12px] font-semibold text-text2">Theme</div>
+                <div className="mt-1.5 inline-flex rounded-lg border border-border bg-seg-bg p-1">
+                  <button
+                    onClick={() => setTheme("light")}
+                    className={`rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
+                      theme === "light" ? "bg-surface text-text1 shadow-sm" : "text-text3 hover:text-text2"
+                    }`}
+                  >
+                    Light
+                  </button>
+                  <button
+                    onClick={() => setTheme("dark")}
+                    className={`rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
+                      theme === "dark" ? "bg-surface text-text1 shadow-sm" : "text-text3 hover:text-text2"
+                    }`}
+                  >
+                    Dark
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="text-[12px] font-semibold text-text2">Glass surfaces</div>
+                  <div className="inline-flex rounded-lg border border-border bg-seg-bg p-1">
+                    <button
+                      onClick={() => updateGlass({ ...glass, enabled: false })}
+                      className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors duration-150 ${
+                        !glass.enabled ? "bg-surface text-text1 shadow-sm" : "text-text3 hover:text-text2"
+                      }`}
+                    >
+                      Off
+                    </button>
+                    <button
+                      onClick={() => updateGlass({ ...glass, enabled: true })}
+                      className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors duration-150 ${
+                        glass.enabled ? "bg-surface text-text1 shadow-sm" : "text-text3 hover:text-text2"
+                      }`}
+                    >
+                      On
+                    </button>
+                  </div>
+                </div>
+
+                {glass.enabled ? (
+                  <div className="mt-3 flex flex-col gap-3">
+                    <div>
+                      <div className="flex items-center justify-between text-[11.5px] text-text3">
+                        <span>How glassy</span>
+                        <span className="font-semibold text-text2">{glass.level}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={10}
+                        value={glass.level}
+                        onChange={(e) => updateGlass({ ...glass, level: Number(e.target.value) })}
+                        className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-seg-bg accent-accent"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="text-[11.5px] text-text3">Background tint</div>
+                      <div className="mt-1.5 flex gap-2">
+                        {(Object.keys(GLASS_TINTS) as GlassTint[]).map((tint) => (
+                          <button
+                            key={tint}
+                            onClick={() => updateGlass({ ...glass, tint })}
+                            aria-label={GLASS_TINTS[tint].label}
+                            title={GLASS_TINTS[tint].label}
+                            className={`h-6 w-6 rounded-full border-2 transition-transform duration-100 ${
+                              glass.tint === tint
+                                ? "scale-110 border-text0"
+                                : "border-transparent hover:scale-105"
+                            }`}
+                            style={{ backgroundColor: GLASS_TINTS[tint].hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 rounded-xl border border-border bg-surface p-4">
           <div className="text-[14px] font-semibold text-text1">Module analysis</div>
           <p className="mt-1 text-[12.5px] text-text3">
             Which LLM runs your own &ldquo;Request analysis&rdquo; clicks on a module page.

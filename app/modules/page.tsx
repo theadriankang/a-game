@@ -88,8 +88,8 @@ export default async function ModulesPage({ searchParams }: { searchParams: Sear
   const visible = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="min-h-screen bg-page text-text0">
-      <header className="border-b border-border bg-surface px-6 py-4">
+    <div className="min-h-screen text-text0">
+      <header className="glass-surface border-b border-border px-6 py-4">
         <div className="flex items-start justify-between gap-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Modules</h1>

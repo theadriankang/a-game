@@ -118,7 +118,7 @@ export function ModuleDetailView(props: Props) {
       {/* Same step-up-with-the-window scaling as the Pathways pages, so on a big screen the text and cards grow instead of
           floating small in the middle. */}
       <div className="screen-scale">
-        <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">
+        <header className="glass-surface flex items-start justify-between gap-6 border-b border-border px-6 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h1 className="text-3xl font-bold tracking-tight">{moduleCode}</h1>

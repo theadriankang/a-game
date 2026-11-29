@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Providers } from "@/components/providers";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { GlassBootstrap } from "@/components/glass-bootstrap";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,9 +16,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="light">
+    <html lang="en" suppressHydrationWarning>
       <body className="font-sans antialiased">
-        <Providers>{children}</Providers>
+        <Providers>
+          <GlassBootstrap />
+          {children}
+          <ThemeToggle />
+        </Providers>
       </body>
     </html>
   );

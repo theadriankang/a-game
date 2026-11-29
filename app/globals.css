@@ -4,6 +4,12 @@
 
 :root {
   --accent: #2f6fe0;
+  /* Glass surfaces: driven by Settings -> Appearance. All at 0 = identical to today (opaque
+     surfaces, no blobs) until the user turns glass on. */
+  --glass-blur: 0px;           /* px, backdrop-filter blur on .glass-surface elements */
+  --glass-translucency: 0;     /* 0-45, how much of a .glass-surface's own fill becomes see-through */
+  --glass-opacity: 0;          /* 0-0.7, opacity of the ambient .glass-wash background glow */
+  --glass-tint-color: var(--accent);
 }
 
 [data-theme="light"] {
@@ -50,9 +56,17 @@
   --seg-bg: #1f2228;
 }
 
-html,
-body {
+/* `html`'s background becomes the page canvas (CSS 14.2) - painted at the true bottom, below
+   everything, `.glass-wash` included. `body` deliberately gets no background of its own: a normal,
+   non-positioned element's own background paints ABOVE its negative-z-index descendants (CSS
+   stacking order), so if `body` repeated the same declaration here it would independently paint an
+   opaque layer directly on top of `.glass-wash` (z-index: -1) everywhere, hiding it completely even
+   though the wash itself renders correctly underneath. */
+html {
   background: var(--page);
+}
+
+body {
   color: var(--text0);
 }
 
@@ -69,6 +83,40 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Floating/overlay surfaces (popovers, tooltips) that should pick up the user's glass setting opt in to
+   this instead of a flat `bg-surface`. The actual "glass" look comes from two things working together:
+   the background becomes partly see-through (so whatever's behind - normally a `.glass-wash`, see below -
+   shows through it), and `backdrop-filter: blur()` blurs that same content. Neither alone looks like glass:
+   an opaque blurred panel shows no blur (nothing behind it is visible to blur), and a see-through panel
+   with no blur just looks like a dirty window. At --glass-blur: 0px / --glass-translucency: 0 (glass off)
+   this resolves to plain, fully opaque var(--surface) - identical to `bg-surface`. */
+.glass-surface {
+  position: relative;
+  z-index: 1;
+  background-color: color-mix(
+    in srgb,
+    var(--surface) calc(100% - var(--glass-translucency) * 1%),
+    transparent
+  );
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+}
+
+/* A soft ambient color wash that sits fixed behind the whole app (see GlassBootstrap), at a lower
+   stacking level than ordinary page content - so solid (`bg-surface`) cards and the header still fully
+   hide it as always, and only the plain gaps between cards, or a `.glass-surface` panel's own
+   translucency, let it show through. This is what "background tint" in Settings -> Appearance actually
+   controls: this wash's color and visibility, not the color of any card. */
+.glass-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(ellipse 85% 85% at 50% -5%, var(--glass-tint-color), transparent 70%);
+  opacity: var(--glass-opacity);
+  transition: opacity 0.3s ease, background-color 0.3s ease;
 }
 
 /* For a page that should grow with the window instead of floating small in a big one: everything inside scales up in steps
