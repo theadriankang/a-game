@@ -1,9 +1,9 @@
 # Programme pipeline (minors and second majors)
 
-Where the requirements behind "you're close to a minor" come from. The nudges on the planner and the Minors page only compare a student's modules to this data; getting the data right is the whole job.
+Where the requirements behind "you're close to a minor" come from. The nudges on the planner and the Pathways page only compare a student's modules to this data; getting the data right is the whole job.
 
 ```
-department page / PDF ─► scripts/programmes ─► data/programmes/drafts/<id>.json ─► (a person reviews) ─► data/programmes/programmes.json ─► Postgres ─► planner nudges, /minors
+department page / PDF ─► scripts/programmes ─► data/programmes/drafts/<id>.json ─► (a person reviews) ─► data/programmes/programmes.json ─► Postgres ─► planner nudges, /pathways
    (live or hand-saved)    fetch · Claude · check      never loaded by itself           promote                reviewed in git            programmes     (falls back to the JSON)
 ```
 
@@ -33,6 +33,7 @@ Other flags for `extract`: `--offline` (stored snapshots only), `--refresh` (re-
 2. `npm run programmes:extract -- --only <id>`. Read the output: the summary line, every `warning`, and, when the id is already published, the "differs from the published record" list.
 3. Check the draft in `data/programmes/drafts/<id>.json` against the source by eye: group sizes, every module code, the excluded programmes, the caveats. Edit the draft file where it's wrong.
 4. `npm run programmes:promote -- <id>`, read `git diff data/programmes`, run `programmes:validate` and `programmes:load -- --dry-run`, then `programmes:load -- --yes` when it should go live.
+5. If `department` is new, add it to the right faculty in `src/lib/minors/faculty.ts`. That is what the Pathways page's faculty filter reads, and `npm run programmes:selftest` fails until it is there.
 
 The extractor writes drafts only. Nothing it produces reaches students until step 4.
 
@@ -102,7 +103,7 @@ Decisions worth knowing about:
 - **Language Studies is 12 programmes.** The Centre for Language Studies runs one minor per language (20 units in one language including a Level 6 course, or four courses plus one recognised course), so each language is its own record sharing one saved page. Courses from two languages don't add up. Courses marked `*` on the page are only offered to students who declared by January 2026, and that's in each record's caveats. The Minor in Multilingual Communication (two languages, 12 + 8 units) is not modelled: the group model can't say "two *different* languages", and pooling the courses would call a student done who had taken the wrong mix.
 - **Requirements the page states as a pattern** (Philosophy, Political Science, Sociology, Anthropology, English Language and Linguistics) are `codePrefixes` with a digit ("PH3", "SC1") so "PH" can't catch an unrelated code.
 - **Requirements the page doesn't list as modules** stay visible: the Second Major in Innovation & Design asks for 8 units from an "Innovation & Enterprise" basket the page doesn't list, so the groups add to 32 of 40 MC, a caveat says so, and the nudge shows the gap as its own line. The self-test allows a shortfall only when a caveat explains it.
-- **Cohorts.** A record can carry `cohortFrom` and `cohortTo` (matriculation years: AY2026/27 is 2026), and the nudge, the Minors page and the programme page compare them with the student's `matriculationYear`. Outside the range, or with no intake year set, a programme is shown in the "not open to you" list with the reason ("Only open to students admitted AY2024/25 and earlier (it is closed to newer intakes)"). They are set where a programme is closed to newer intakes (Health and Social Sciences, from cohort 2025; Physics in Technology, to AY2024/25; the Chinese Studies and Chinese Language minors and second majors, to 2025) or exists only for some (Chinese Languages and Cultures and Chinese Studies (Bilingual), from 2026; Art History and Geography, which have a 2026 version and a 2021-2025 one; Nutrition, from AY2021/22; the Forensic Science second major, from AY2022/23). Everywhere else a record models the newest structure the page gives and says so in `cohortNote`, with older structures described in a caveat or left out, and it is shown to every intake.
+- **Cohorts.** A record can carry `cohortFrom` and `cohortTo` (matriculation years: AY2026/27 is 2026), and the nudge, the Pathways page and the programme page compare them with the student's `matriculationYear`. Outside the range, or with no intake year set, a programme is shown in the "not open to you" list with the reason ("Only open to students admitted AY2024/25 and earlier (it is closed to newer intakes)"). They are set where a programme is closed to newer intakes (Health and Social Sciences, from cohort 2025; Physics in Technology, to AY2024/25; the Chinese Studies and Chinese Language minors and second majors, to 2025) or exists only for some (Chinese Languages and Cultures and Chinese Studies (Bilingual), from 2026; Art History and Geography, which have a 2026 version and a 2021-2025 one; Nutrition, from AY2021/22; the Forensic Science second major, from AY2022/23). Everywhere else a record models the newest structure the page gives and says so in `cohortNote`, with older structures described in a caveat or left out, and it is shown to every intake.
 - **Level requirements** ("at least 12 units at level 3000", "at least 16 units level 3000") and "at least N units outside your major" are not enforced; they're in the caveats.
 - **Prerequisite chains.** "Close" counts remaining MC, not how long the path is: one course away from a Level 6 language course may be three semesters of prerequisites.
 

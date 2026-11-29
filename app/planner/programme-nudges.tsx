@@ -151,7 +151,7 @@ function Steps({ nudge }: { nudge: ProgrammeNudge }) {
           Official page
         </a>
         {" · "}
-        <Link href={`/minors/${nudge.id}`} className="font-semibold text-accent hover:underline">
+        <Link href={`/pathways/${nudge.id}`} className="font-semibold text-accent hover:underline">
           Full requirements
         </Link>
       </Step>
@@ -230,7 +230,7 @@ export function ProgrammeNudges({ nudges }: { nudges: ProgrammeNudge[] }) {
         <NudgeCard key={nudge.id} nudge={nudge} open={index === 0} onDismiss={() => dismiss(nudge)} />
       ))}
       {moreCount > 0 ? (
-        <Link href="/minors" className="text-[12px] font-semibold text-accent hover:underline">
+        <Link href="/pathways" className="text-[12px] font-semibold text-accent hover:underline">
           {moreCount} more within reach
         </Link>
       ) : null}

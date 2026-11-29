@@ -78,7 +78,7 @@ function split(records: ProgrammeRecord[], source: ProgrammeSet["source"]): Prog
 /**
  * Every published minor and second major. Reads the `programmes` table; when that is empty (the loader hasn't been
  * run), missing (schema not pushed yet) or unreachable, falls back to the JSON bundled with the deploy, so the
- * planner and Minors page work either way.
+ * planner and Pathways page work either way.
  */
 export async function getProgrammes(): Promise<ProgrammeSet> {
   try {

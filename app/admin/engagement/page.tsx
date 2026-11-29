@@ -16,7 +16,7 @@ const FEATURE_LABEL: Record<string, string> = {
   simulator: "What-if simulator",
   timetable: "Timetable",
   modules: "Module browser",
-  minors: "Minors & second majors",
+  minors: "Pathways",
   analysis_request: "On-demand analysis",
 };
 

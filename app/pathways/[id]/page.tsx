@@ -11,7 +11,7 @@ import { ProgrammeDetail } from "./programme-detail";
 type RouteParams = { params: Promise<{ id: string }> };
 
 // One minor, second major or specialisation in full: reached from the nudge on the planner and from each card on the
-// Minors page, with a button back to /minors.
+// Pathways page, with a button back to /pathways.
 export default async function ProgrammePage({ params }: RouteParams) {
   const userId = await getSessionUserId();
   if (!userId) {
@@ -32,7 +32,7 @@ export default async function ProgrammePage({ params }: RouteParams) {
 
   await trackSilently(userId, "minors");
 
-  // Same inputs as the Minors page and the planner nudge, so all three agree about progress.
+  // Same inputs as the Pathways page and the planner nudge, so all three agree about progress.
   const entries = withDerivedStatus(
     await prisma.plannerEntry.findMany({ where: { userId } }),
     currentTerm(user.matriculationYear)

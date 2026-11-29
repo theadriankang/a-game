@@ -88,3 +88,23 @@ body {
 @media (min-width: 3200px) { .screen-scale { --screen-scale: 1.9; } }
 @media (min-width: 3600px) { .screen-scale { --screen-scale: 2.1; } }
 @media (min-width: 3900px) { .screen-scale { --screen-scale: 2.3; } }
+
+/* A scrolling list that shows a soft shadow on the edge where more is hidden: the "local" gradients are surface-coloured
+   covers that move with the content and hide the "scroll" shadows once that edge is reached. Needs a surface-coloured
+   background behind it, as the Pathways cards have. */
+.scroll-hint {
+  overflow-y: auto;
+  /* A thin scrollbar in the theme's own colours (the browser's default is bright white in dark mode). */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  background-color: var(--surface);
+  background-repeat: no-repeat;
+  background-image:
+    linear-gradient(var(--surface) 30%, transparent),
+    linear-gradient(transparent, var(--surface) 70%),
+    radial-gradient(farthest-side at 50% 0, rgba(128, 128, 128, 0.35), transparent),
+    radial-gradient(farthest-side at 50% 100%, rgba(128, 128, 128, 0.35), transparent);
+  background-position: center top, center bottom, center top, center bottom;
+  background-size: 100% 1.5rem, 100% 1.5rem, 100% 0.5rem, 100% 0.5rem;
+  background-attachment: local, local, scroll, scroll;
+}

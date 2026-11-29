@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assessCloseness } from "../../src/lib/minors/closeness";
 import { closedReason, computeMinorFit, type MinorFitEntry } from "../../src/lib/minors/fit";
+import { FACULTY_DEPARTMENTS, facultyOf, isKnownDepartment, OTHER_FACULTY } from "../../src/lib/minors/faculty";
 import { buildOverview } from "../../src/lib/minors/overview";
 import { computeProgrammeNudges } from "../../src/lib/minors/nudges";
 import { ProgrammeRecordSchema, ProgrammesFileSchema, type ProgrammeRecord } from "../../src/lib/programmes/schema";
@@ -114,7 +115,7 @@ test("a programme closed to newer intakes is open only to the intakes that can s
   assert.equal(computeMinorFit([], get("minor-bba-finance"), "Bachelor of Business Administration (Honours) - Marketing (NUS Business School)", null).eligible, true);
 });
 
-test("the Minors overview puts a cohort-closed programme in the not-open list with its reason", () => {
+test("the Pathways overview puts a cohort-closed programme in the not-open list with its reason", () => {
   const o2026 = buildOverview([], programmes, CS, 2026);
   const o2023 = buildOverview([], programmes, CS, 2023);
   const id = (f: { minor: { id: string } }) => f.minor.id;
@@ -275,7 +276,7 @@ test("nudge steps list what's missing (minus what's in the plan), code patterns,
   assert.equal(is.requirements[0].moreOptions, 7);
 });
 
-test("the Minors page lists only what a student can take and accounts for every other programme, with a reason", () => {
+test("the Pathways page lists only what a student can take and accounts for every other programme, with a reason", () => {
   const countOpen = (o: ReturnType<typeof buildOverview>) => o.minors.length + o.secondMajors.length + o.specialisations.length;
 
   // A BComp (CS) student: all 11 focus areas are theirs; the AI minor is barred to them.
@@ -309,6 +310,19 @@ test("the Minors page lists only what a student can take and accounts for every 
   const unknown = buildOverview([], programmes, null);
   assert.equal(unknown.specialisations.filter((f) => f.minor.id.startsWith("focus-area-")).length, 0);
   assert.equal(countOpen(unknown) + unknown.closed.length, programmes.length);
+});
+
+test("every published programme's department belongs to a faculty, for the Pathways faculty filter", () => {
+  // A department missing from src/lib/minors/faculty.ts would be filed under "Other centres" without anyone noticing.
+  const unmapped = [...new Set(programmes.map((p) => p.department).filter((d) => !isKnownDepartment(d)))];
+  assert.deepEqual(unmapped, [], `add these departments to src/lib/minors/faculty.ts: ${unmapped.join("; ")}`);
+  // No department is claimed by two faculties.
+  const all = Object.values(FACULTY_DEPARTMENTS).flat();
+  assert.equal(new Set(all).size, all.length, "a department is listed under two faculties");
+  assert.equal(facultyOf("Mathematics"), "Faculty of Science");
+  assert.equal(facultyOf("Geography & Science"), "Faculty of Science");
+  assert.equal(facultyOf("Geography & Real Estate"), "Faculty of Arts and Social Sciences");
+  assert.equal(facultyOf("A Department Nobody Has Heard Of"), OTHER_FACULTY);
 });
 
 test("MC a source asks for but doesn't list as modules is shown as a requirement, not reported as done", () => {

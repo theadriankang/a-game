@@ -2,7 +2,7 @@ import { sortByCloseness } from "./closeness";
 import { computeMinorFit, type MinorFit, type MinorFitEntry } from "./fit";
 import type { MinorStructure } from "./types";
 
-// What the Minors page shows a student: the programmes open to them, by kind and nearest first, and separately
+// What the Pathways page shows a student: the programmes open to them, by kind and nearest first, and separately
 // everything that isn't open to them, so the page can say so (and why) instead of silently leaving them out.
 export type ProgrammeOverview = {
   minors: MinorFit[];

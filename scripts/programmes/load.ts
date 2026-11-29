@@ -5,7 +5,7 @@
 //   npm run programmes:load -- --yes           actually write (uses DATABASE_URL)
 //
 // Until this has been run against a database, the app serves the same JSON bundled with the deploy, so there is no
-// window where the Minors page is empty - but a database that was loaded earlier keeps winning until it is
+// window where the Pathways page is empty - but a database that was loaded earlier keeps winning until it is
 // reloaded, so run this after promoting a draft.
 
 import { readFile } from "node:fs/promises";

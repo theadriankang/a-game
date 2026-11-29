@@ -168,7 +168,7 @@ export function ProgrammeDetail({
                 {programme.cohortNote ? ` · ${programme.cohortNote}` : ""}
               </p>
             </div>
-            <BackButton href="/minors" label="Back to minors" />
+            <BackButton href="/pathways" label="Back to pathways" />
           </div>
         </header>
 
@@ -323,7 +323,7 @@ export function ProgrammeDetail({
           </div>
 
           <div className="mt-8">
-            <BackButton href="/minors" label="Back to minors" />
+            <BackButton href="/pathways" label="Back to pathways" />
           </div>
         </main>
       </div>

@@ -115,7 +115,7 @@ export function ModuleDetailView(props: Props) {
 
   return (
     <div className="min-h-screen bg-page text-text0">
-      {/* Same step-up-with-the-window scaling as the Minors pages, so on a big screen the text and cards grow instead of
+      {/* Same step-up-with-the-window scaling as the Pathways pages, so on a big screen the text and cards grow instead of
           floating small in the middle. */}
       <div className="screen-scale">
         <header className="flex items-start justify-between gap-6 border-b border-border bg-surface px-6 py-4">

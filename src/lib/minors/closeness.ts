@@ -95,7 +95,7 @@ export function assessCloseness(fit: MinorFit): Closeness {
 
 const TIER_ORDER: Record<ClosenessTier, number> = { qualifies: 0, close: 1, far: 2, ineligible: 3 };
 
-// For listing every programme (the Minors page): nearest first, programmes
+// For listing every programme (the Pathways page): nearest first, programmes
 // the student can't take last. Stable, so equally-near ones keep their
 // registry order.
 export function sortByCloseness(fits: MinorFit[]): MinorFit[] {

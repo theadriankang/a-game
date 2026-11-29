@@ -361,7 +361,7 @@ model CatalogModule {
 
 // --- programmes: minors and second majors (shared reference data) ---
 //
-// The requirements behind the "you're close to a minor" nudges and the Minors page. Loaded offline by
+// The requirements behind the "you're close to a minor" nudges and the Pathways page. Loaded offline by
 // scripts/programmes from data/programmes/programmes.json, which is reviewed in git; extractor drafts never reach
 // this table until a person promotes them (docs/programmes-pipeline.md). The app only reads it, and falls back to
 // the same JSON bundled with the deploy when the table is empty or missing, so nothing depends on the loader having

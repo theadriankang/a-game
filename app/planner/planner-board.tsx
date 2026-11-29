@@ -84,7 +84,7 @@ type Props = {
   exemptionYear: number;
   exemptionSemester: number;
   buckets: BucketProgress<Entry>[];
-  // Minors / second majors the plan already covers or is close to; empty when there are none.
+  // Second majors, minors and specialisations the plan already covers or is close to; empty when there are none.
   programmeNudges: ProgrammeNudge[];
   bucketDefs: RequirementBucketDef[];
   stillToClear: StillToClearEntry[];
@@ -385,10 +385,10 @@ export function PlannerBoard({
             Modules
           </Link>
           <Link
-            href="/minors"
+            href="/pathways"
             className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
           >
-            Minors
+            Pathways
           </Link>
           <Link
             href="/residential-colleges"

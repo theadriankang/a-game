@@ -13,7 +13,7 @@ const FEATURE_LABEL: Record<string, string> = {
   simulator: "What-if simulator",
   timetable: "Timetable",
   modules: "Module browser",
-  minors: "Minors & second majors",
+  minors: "Pathways",
   analysis_request: "On-demand analysis",
 };
 
@@ -166,7 +166,7 @@ export default async function AdminOverviewPage() {
   // All-time real-action adoption — distinct from the 30-day page-view
   // "reach" chart above. A feature can be visited often but rarely acted
   // on; only the features with a real action table are shown here
-  // (modules/minors have no action beyond viewing, so they're left out
+  // (modules/pathways have no action beyond viewing, so they're left out
   // rather than shown with a misleading 100%-of-views number).
   const plannerUserCount = plannerCountRows.length;
   const savedTimetableUserCount = new Set(savedTimetableRows.map((r) => r.userId)).size;
@@ -214,7 +214,7 @@ export default async function AdminOverviewPage() {
   }));
 
   // Feature usage by programme: does one programme lean on a feature more
-  // than others (e.g. do CS students use Minors more)? Built from the same
+  // than others (e.g. do CS students use Pathways more)? Built from the same
   // 30-day reach pairs as the Feature reach chart above, just pivoted by
   // programme instead of summed across everyone.
   const programmeByUser = new Map(allUsersForCrosstab.map((u) => [u.id, u.programme ?? "Not set"]));

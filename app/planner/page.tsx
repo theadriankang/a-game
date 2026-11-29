@@ -63,7 +63,7 @@ export default async function PlannerPage() {
   const buckets = bucketPlannerEntries(entries, degreeStructure);
 
   // Minors, second majors and specialisations the plan already covers or is nearly there on - raised at the top of the board. Same
-  // inputs as the Minors page, so the two never disagree about progress.
+  // inputs as the Pathways page, so the two never disagree about progress.
   const programmes = await getProgrammes();
   const programmeNudges = computeProgrammeNudges(
     entries.map((e) => ({ moduleCode: e.moduleCode, mc: e.mc, status: e.status })),

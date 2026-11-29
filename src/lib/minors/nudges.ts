@@ -35,7 +35,7 @@ export type ProgrammeNudge = {
   // How to apply or declare, as the source states it; null when it doesn't say.
   application: ProgrammeApplication | null;
   sourceUrl: string;
-  // How many things the source left ambiguous (shown on the Minors page).
+  // How many things the source left ambiguous (shown on the Pathways page).
   caveatCount: number;
 };
 

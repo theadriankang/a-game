@@ -332,7 +332,7 @@ export function OverviewPanel({
           <div className="mb-1 text-[13px] font-semibold text-text1">Real adoption, not just page views</div>
           <div className="mb-3 text-[11px] text-text3">
             Share of all {totalUsers} users who have actually done this at least once — vs. just
-            visited the page. Module browser and Minors have no action beyond viewing, so they&rsquo;re
+            visited the page. Module browser and Pathways have no action beyond viewing, so they&rsquo;re
             left out here rather than shown with a misleadingly-high number.
           </div>
           <div className="flex flex-col gap-2.5">

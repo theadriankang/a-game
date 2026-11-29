@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { getProgrammes } from "@/lib/programmes/store";
 import { buildOverview } from "@/lib/minors/overview";
 import { currentTerm, withDerivedStatus } from "@/lib/plan-status";
-import { MinorsPanel } from "./minors-panel";
+import { PathwaysPanel } from "./pathways-panel";
 import { trackSilently } from "@/lib/track";
 
-export default async function MinorsPage() {
+export default async function PathwaysPage() {
   const userId = await getSessionUserId();
   if (!userId) {
     redirect("/sign-in");
@@ -39,5 +39,5 @@ export default async function MinorsPage() {
     user.matriculationYear
   );
 
-  return <MinorsPanel overview={overview} />;
+  return <PathwaysPanel overview={overview} />;
 }
