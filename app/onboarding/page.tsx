@@ -1,16 +1,15 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSessionUserId } from "@/lib/session";
 import { OnboardingForm } from "./onboarding-form";
 
 export default async function OnboardingPage() {
-  const session = await getServerSession(authOptions);
-  if (!session) {
+  const userId = await getSessionUserId();
+  if (!userId) {
     redirect("/sign-in");
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-6 px-6 py-12">
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-8 px-6 py-12 sm:pt-20">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-text0">
           Set up your plan
@@ -20,7 +19,7 @@ export default async function OnboardingPage() {
           aren&apos;t shared with anyone else using A-Game.
         </p>
       </div>
-      <OnboardingForm />
+      <OnboardingForm userId={userId} />
     </main>
   );
 }

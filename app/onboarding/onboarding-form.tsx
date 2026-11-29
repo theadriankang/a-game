@@ -1,450 +1,257 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { nusFaculties } from "@/lib/education-data/nus-programmes";
-import { polytechnics } from "@/lib/education-data/polytechnic-diplomas";
-import { H3Guidance, SuggestionList, useSuggestions, type SuggestedModule } from "./exemption-suggestions";
-import { ModuleCodeInput, type ChosenModule } from "./module-code-input";
-import { SuBudgetCard } from "./su-budget-card";
-import { MathBackgroundField } from "./math-background-field";
-import { ResidentialCollegeField } from "./residential-college-field";
-import type { AdmissionType } from "@/lib/residential-colleges/types";
-import type { MathBackground } from "@/lib/qualifications";
-import { computeSuBudget, totalApcUnits, type PriorUniversity } from "@/lib/su-budget";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
+import { BackgroundStep } from "./steps/background-step";
+import { CreditsStep } from "./steps/credits-step";
+import { DegreeStep } from "./steps/degree-step";
+import { ResidenceStep } from "./steps/residence-step";
+import { ReviewStep } from "./steps/review-step";
+import { AutoHeight, EASE } from "./transitions";
+import { useOnboardingState, type StepId } from "./use-onboarding-state";
 
-// Exemption lists are published per intake year, so we need the year they matriculated in. NUS's
-// academic year starts in August; offer the current intake and the three before it (Y1-Y4).
-function currentIntakeYear(now = new Date()): number {
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+const STEP_META: Record<StepId, { label: string; title: string; description: string }> = {
+  degree: {
+    label: "Degree",
+    title: "Your degree",
+    description: "Which programme are you in, and when did you start?",
+  },
+  background: {
+    label: "Background",
+    title: "Your background",
+    description: "How did you get into NUS? Pick everything that applies. It decides which exemptions we look up.",
+  },
+  credits: {
+    label: "Credits",
+    title: "Credits and exemptions",
+    description: "Confirm the exemptions that apply to you. Untick anything that isn't on your Transfer Credit Report.",
+  },
+  residence: {
+    label: "College",
+    title: "Residential college",
+    description: "Colleges have their own course requirements. If you're in one, we'll reserve spots for them in your plan.",
+  },
+  review: {
+    label: "Review",
+    title: "Review and save",
+    description: "Check everything looks right. Your S/U budget is worked out from your answers.",
+  },
+};
+
+// Steps slide in from the side they're heading towards and out the other way, so Back feels like Back.
+const slide: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 28 }),
+  center: { opacity: 1, x: 0, transition: { duration: 0.3, ease: EASE } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -28, transition: { duration: 0.15, ease: "easeIn" } }),
+};
+
+// Long enough for the old step to leave and the new one to arrive; only used to switch the height animation off again.
+const SETTLE_MS = 700;
+// Ignore a second click on Next/Back that lands while the step is still changing (a double-click would skip one).
+const NAV_LOCK_MS = 350;
+
+function Progress({ steps, index, onJump }: { steps: StepId[]; index: number; onJump: (id: StepId) => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between text-[12px] text-text3">
+        <span>
+          Step {index + 1} of {steps.length}
+        </span>
+        <span className="font-medium text-text2">{STEP_META[steps[index]].label}</span>
+      </div>
+      <ol className="flex gap-1.5" aria-label="Progress">
+        {steps.map((id, i) => (
+          <motion.li key={id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 flex-1">
+            {/* Finished steps are buttons that go back to them; the padding makes the thin bar easy to hit. */}
+            <button
+              type="button"
+              disabled={i >= index}
+              onClick={() => onJump(id)}
+              aria-label={i < index ? `Back to ${STEP_META[id].label}` : STEP_META[id].label}
+              aria-current={i === index ? "step" : undefined}
+              className="group block w-full py-2 enabled:cursor-pointer disabled:cursor-default"
+            >
+              <span className="block h-1 overflow-hidden rounded-full bg-seg-bg">
+                <motion.span
+                  className="block h-full w-full origin-left rounded-full bg-accent"
+                  initial={false}
+                  animate={{ scaleX: i <= index ? 1 : 0 }}
+                  transition={{ duration: 0.4, ease: EASE }}
+                />
+              </span>
+            </button>
+          </motion.li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
-function suggestedChip(m: SuggestedModule): ChosenModule {
-  return {
-    code: m.moduleCode,
-    title: m.label.replace(m.moduleCode, "").trim() || null,
-    verified: true,
-    source: "suggested",
-    mc: m.mc,
-    kind: m.kind,
-  };
-}
+export function OnboardingForm({ userId }: { userId: string }) {
+  const s = useOnboardingState(userId);
+  const { ready, steps, stepId, setStepId, setReviewReturn, setExtraCreditsStep, blockerFor } = s;
 
-const DEFAULT_FACULTY = "School of Computing";
-const DEFAULT_PROGRAMME = "Bachelor of Computing in Computer Science";
+  const index = Math.max(0, steps.indexOf(stepId));
+  const isLast = stepId === "review";
+  const blocker = blockerFor(stepId);
 
-export function OnboardingForm() {
-  const router = useRouter();
-  const [faculty, setFaculty] = useState(DEFAULT_FACULTY);
-  const [programme, setProgramme] = useState(DEFAULT_PROGRAMME);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [moving, setMoving] = useState(false);
+  const lastNav = useRef(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout>>();
+  const focusPending = useRef(false);
 
-  const [hasDiploma, setHasDiploma] = useState(false);
-  const [polytechnic, setPolytechnic] = useState("");
-  const [diploma, setDiploma] = useState("");
+  useEffect(() => () => clearTimeout(settleTimer.current), []);
 
-  const intakeYears = useMemo(() => {
-    const y = currentIntakeYear();
-    return [y, y - 1, y - 2, y - 3];
+  // A restored draft can name a step that isn't in the list any more; land on the first one instead.
+  useEffect(() => {
+    if (ready && !steps.includes(stepId)) setStepId(steps[0]);
+  }, [ready, steps, stepId, setStepId]);
+
+  const goTo = useCallback(
+    (id: StepId, dir: 1 | -1) => {
+      const now = Date.now();
+      if (now - lastNav.current < NAV_LOCK_MS) return;
+      lastNav.current = now;
+
+      setDirection(dir);
+      setMoving(true);
+      clearTimeout(settleTimer.current);
+      settleTimer.current = setTimeout(() => setMoving(false), SETTLE_MS);
+
+      focusPending.current = true;
+      if (id === "review") setReviewReturn(false);
+      setStepId(id);
+      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [setStepId, setReviewReturn]
+  );
+
+  // Move keyboard focus to the new step's heading once it has mounted, so screen readers announce it.
+  const focusHeading = useCallback((el: HTMLElement | null) => {
+    if (el && focusPending.current) {
+      focusPending.current = false;
+      el.focus({ preventScroll: true });
+    }
   }, []);
-  const [matriculationYear, setMatriculationYear] = useState(() => currentIntakeYear());
 
-  const [isOlympiad, setIsOlympiad] = useState(false);
-  const [olympiadCategory, setOlympiadCategory] = useState("");
-  const [tookH3, setTookH3] = useState(false);
-  const [mathBackground, setMathBackground] = useState<MathBackground | "">("");
-  const [onCampus, setOnCampus] = useState(false);
-  const [collegeId, setCollegeId] = useState<string | null>(null);
-  const [admissionType, setAdmissionType] = useState<AdmissionType>("FRESHMAN_SEM1");
-  // S/U budget is worked out from the rest of the form; these cover what the form can't know, plus an override.
-  const [priorUniversity, setPriorUniversity] = useState<PriorUniversity>("none");
-  const [takesApcOption, setTakesApcOption] = useState(false);
-  const [suOverride, setSuOverride] = useState<number | null>(null);
-  // The one list of confirmed exemptions: suggestions the student has ticked plus anything they add by hand.
-  const [confirmed, setConfirmed] = useState<ChosenModule[]>([]);
-  // Suggested modules the student has taken out, so a refreshed suggestion doesn't put them back.
-  const dismissed = useRef(new Set<string>());
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const programmesForFaculty = useMemo(
-    () => nusFaculties.find((f) => f.name === faculty)?.programmes ?? [],
-    [faculty]
-  );
-
-  const schoolsForPolytechnic = useMemo(
-    () => polytechnics.find((p) => p.name === polytechnic)?.schools ?? [],
-    [polytechnic]
-  );
-
-  const polySuggestions = useSuggestions(
-    hasDiploma && polytechnic && diploma
-      ? { matriculationYear, faculty, programme, qualification: "POLYTECHNIC", institution: polytechnic, credential: diploma }
-      : null
-  );
-  // Medal categories come from the same API; the first call (no category yet) just lists them.
-  const olympiadOptions = useSuggestions(
-    isOlympiad ? { matriculationYear, faculty, programme, qualification: "OLYMPIAD" } : null
-  );
-  const olympiadSuggestions = useSuggestions(
-    isOlympiad && olympiadCategory
-      ? { matriculationYear, faculty, programme, qualification: "OLYMPIAD", credential: olympiadCategory }
-      : null
-  );
-  const categories = useMemo(() => olympiadOptions.data?.options ?? [], [olympiadOptions.data]);
-  useEffect(() => {
-    if (isOlympiad && !categories.includes(olympiadCategory)) setOlympiadCategory("");
-  }, [isOlympiad, categories, olympiadCategory]);
-
-  // When suggestions change: automatic ones join the confirmed list (unless the student removed them) and
-  // suggested ones that no longer apply (e.g. a different diploma) leave it. Optional ones wait to be ticked,
-  // and anything the student added by hand is never touched.
-  useEffect(() => {
-    const current = [...(polySuggestions.data?.modules ?? []), ...(olympiadSuggestions.data?.modules ?? [])];
-    const currentCodes = new Set(current.map((m) => m.moduleCode));
-    setConfirmed((prev) => {
-      const next = prev.filter((c) => c.source !== "suggested" || currentCodes.has(c.code));
-      for (const m of current) {
-        if (m.grant !== "AUTOMATIC" || dismissed.current.has(m.moduleCode)) continue;
-        if (next.some((c) => c.code === m.moduleCode)) continue;
-        next.push(suggestedChip(m));
-      }
-      return next;
-    });
-  }, [polySuggestions.data, olympiadSuggestions.data]);
-
-  const picked = useMemo(() => Object.fromEntries(confirmed.map((c) => [c.code, true])), [confirmed]);
-
-  // Total APCs drive the S/U scheme (20 or more changes it). A polytechnic diploma always carries the automatic 20
-  // elective units, even where we hold no exemption list for their faculty.
-  const { apcUnits, ueApcUnits } = totalApcUnits({
-    polytechnicDiploma: hasDiploma,
-    genericUeUnits: (polySuggestions.data?.generic ?? []).reduce((n, g) => n + g.mc, 0),
-    modules: confirmed,
-  });
-  const suBudget = computeSuBudget({
-    faculty,
-    programme,
-    matriculationYear,
-    apcUnits,
-    ueApcUnits,
-    priorUniversity,
-    takesApcOption,
-  });
-  const suBudgetTotalMc = suOverride ?? suBudget.total;
-
-  /** Change the list, remembering which suggested modules the student took out. */
-  function changeConfirmed(next: ChosenModule[]) {
-    const kept = new Set(next.map((c) => c.code));
-    for (const c of confirmed) if (c.source === "suggested" && !kept.has(c.code)) dismissed.current.add(c.code);
-    setConfirmed(next);
+  function next() {
+    if (blocker) return;
+    const target = steps[index + 1];
+    if (target) goTo(target, 1);
   }
 
-  function toggleSuggestion(m: SuggestedModule, on: boolean) {
-    if (on) {
-      dismissed.current.delete(m.moduleCode);
-      if (!confirmed.some((c) => c.code === m.moduleCode)) setConfirmed([...confirmed, suggestedChip(m)]);
-    } else {
-      changeConfirmed(confirmed.filter((c) => c.code !== m.moduleCode));
-    }
+  function back() {
+    const target = steps[index - 1];
+    if (target) goTo(target, -1);
   }
 
-  function handleFacultyChange(name: string) {
-    setFaculty(name);
-    const first = nusFaculties.find((f) => f.name === name)?.programmes[0];
-    if (first) setProgramme(first);
+  function edit(target: StepId) {
+    setReviewReturn(true);
+    if (target === "credits") setExtraCreditsStep(true);
+    goTo(target, -1);
   }
 
-  function handlePolytechnicChange(name: string) {
-    setPolytechnic(name);
-    setDiploma(""); // diplomas differ by polytechnic, so the old choice no longer applies
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setLoading(true);
-
-    const exemptions = Array.from(new Set(confirmed.map((c) => c.code)));
-
-    try {
-      const res = await fetch("/api/onboarding", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          programme: `${programme} (${faculty})`,
-          priorDiploma: hasDiploma ? `${diploma}, ${polytechnic}` : "",
-          suBudgetTotalMc,
-          matriculationYear,
-          mathBackground: mathBackground || undefined,
-          exemptions,
-          residentialCollege: collegeId,
-          rcAdmissionType: collegeId ? admissionType : undefined,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
-        return;
-      }
-
-      router.push("/planner");
-      router.refresh();
-    } catch {
-      setError("Couldn't reach the server. Check your connection and try again.");
-    } finally {
-      setLoading(false);
-    }
+    if (isLast) void s.save();
+    else next();
   }
+
+  if (!ready) return <div className="min-h-[28rem]" aria-hidden />;
+
+  const primaryLabel = isLast
+    ? s.loading
+      ? "Saving…"
+      : "Save and go to planner"
+    : (stepId === "credits" && s.confirmed.length === 0) || (stepId === "residence" && s.inRc === null)
+      ? "Skip"
+      : "Next";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-text1">Faculty</span>
-        <select
-          value={faculty}
-          onChange={(e) => handleFacultyChange(e.target.value)}
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text0 outline-none focus-visible:border-accent"
-        >
-          {nusFaculties.map((f) => (
-            <option key={f.name} value={f.name}>
-              {f.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-text1">Programme</span>
-        <select
-          value={programme}
-          onChange={(e) => setProgramme(e.target.value)}
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text0 outline-none focus-visible:border-accent"
-        >
-          {programmesForFaculty.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-text1">Year you started at NUS</span>
-        <select
-          value={matriculationYear}
-          onChange={(e) => setMatriculationYear(Number(e.target.value))}
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text0 outline-none focus-visible:border-accent"
-        >
-          {intakeYears.map((y) => (
-            <option key={y} value={y}>
-              AY{y}/{String((y + 1) % 100).padStart(2, "0")}
-            </option>
-          ))}
-        </select>
-        <span className="text-[12px] text-text3">
-          Faculties publish exemption lists per intake year, so we use this to find yours.
-        </span>
-      </label>
-
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={hasDiploma}
-          onChange={(e) => setHasDiploma(e.target.checked)}
-          className="h-4 w-4 rounded border-border"
-        />
-        <span className="text-[13px] font-medium text-text1">
-          I have a diploma from a Polytechnic
-        </span>
-      </label>
-
-      {hasDiploma && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-page p-3">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text1">
-              Polytechnic
-            </span>
-            <select
-              value={polytechnic}
-              onChange={(e) => handlePolytechnicChange(e.target.value)}
-              required
-              className={`rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus-visible:border-accent ${
-                polytechnic ? "text-text0" : "text-text3"
-              }`}
-            >
-              <option value="" disabled>
-                Select your polytechnic…
-              </option>
-              {polytechnics.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text1">
-              Diploma course
-            </span>
-            <select
-              value={diploma}
-              onChange={(e) => setDiploma(e.target.value)}
-              required
-              disabled={!polytechnic}
-              className={`rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus-visible:border-accent disabled:opacity-60 ${
-                diploma ? "text-text0" : "text-text3"
-              }`}
-            >
-              <option value="" disabled>
-                {polytechnic ? "Select your diploma course…" : "Choose a polytechnic first"}
-              </option>
-              {schoolsForPolytechnic.map((s) => (
-                <optgroup key={s.school} label={s.school}>
-                  {s.diplomas.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-
-      {hasDiploma && !(polytechnic && diploma) && (
-        <p className="text-[12px] text-text3">Choose your polytechnic and diploma course to see suggested exemptions.</p>
-      )}
-
-      {hasDiploma && polytechnic && diploma && (
-        <SuggestionList
-          title="Suggested exemptions for your diploma"
-          data={polySuggestions.data}
-          loading={polySuggestions.loading}
-          error={polySuggestions.error}
-          picked={picked}
-          onToggle={toggleSuggestion}
-          emptyHint="You can still add exemptions from your Transfer Credit Report below."
-        />
-      )}
-
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={isOlympiad}
-          onChange={(e) => setIsOlympiad(e.target.checked)}
-          className="h-4 w-4 rounded border-border"
-        />
-        <span className="text-[13px] font-medium text-text1">I&apos;m an olympiad medallist</span>
-      </label>
-
-      {isOlympiad && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-page p-3">
-          {olympiadOptions.loading ? (
-            <p className="text-[12px] text-text3">Looking up medal categories…</p>
-          ) : categories.length === 0 ? (
-            <p className="text-[12px] text-text3">
-              We don&apos;t hold a published olympiad exemption list for your faculty and intake year yet. Add anything
-              you&apos;ve been credited with below.
-            </p>
-          ) : (
-            // Categories are published as full sentences (one names eight countries), which a native
-            // <select> can't wrap or show in full, so they're a radio list whose labels wrap.
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-[13px] font-medium text-text1">Medal category</legend>
-              {categories.map((c) => (
-                <label key={c} className="flex items-start gap-2">
-                  <input
-                    type="radio"
-                    name="olympiad-category"
-                    value={c}
-                    checked={olympiadCategory === c}
-                    onChange={() => setOlympiadCategory(c)}
-                    className="mt-0.5 h-4 w-4 border-border"
-                  />
-                  <span className="text-[13px] leading-snug text-text1">{c}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {olympiadCategory && (
-            <SuggestionList
-              title="Olympiad exemptions"
-              data={olympiadSuggestions.data}
-              loading={olympiadSuggestions.loading}
-              error={olympiadSuggestions.error}
-              picked={picked}
-              onToggle={toggleSuggestion}
-              emptyHint=""
-            />
-          )}
-        </div>
-      )}
-
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={tookH3}
-          onChange={(e) => setTookH3(e.target.checked)}
-          className="h-4 w-4 rounded border-border"
-        />
-        <span className="text-[13px] font-medium text-text1">I took a H3 subject in JC</span>
-      </label>
-
-      {tookH3 && <H3Guidance />}
-
-      <MathBackgroundField value={mathBackground} onChange={setMathBackground} polytechnic={hasDiploma ? polytechnic : ""} />
-
-      <ResidentialCollegeField
-        onCampus={onCampus}
-        onOnCampusChange={setOnCampus}
-        collegeId={collegeId}
-        onCollegeChange={setCollegeId}
-        admissionType={admissionType}
-        onAdmissionTypeChange={setAdmissionType}
-        matriculationYear={matriculationYear}
-        faculty={faculty}
-      />
-
-      <SuBudgetCard
-        budget={suBudget}
-        apcUnits={apcUnits}
-        override={suOverride}
-        onOverride={setSuOverride}
-        priorUniversity={priorUniversity}
-        onPriorUniversity={setPriorUniversity}
-        takesApcOption={takesApcOption}
-        onTakesApcOption={setTakesApcOption}
-        polytechnic={hasDiploma}
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="confirmed-modules" className="text-[13px] font-medium text-text1">
-          Confirmed exemptions{confirmed.length > 0 ? ` (${confirmed.length})` : " (optional)"}
-        </label>
-        <ModuleCodeInput
-          id="confirmed-modules"
-          value={confirmed}
-          onChange={changeConfirmed}
-          placeholder={confirmed.length > 0 ? "Add another module, e.g. MA1301" : "e.g. MA1301 or CS1010"}
-        />
-        <span className="text-[12px] text-text3">
-          Everything you tick above is listed here. Add any others from your Transfer Credit Report by module code, or
-          paste a whole list. Leave blank if you don&apos;t have any yet — you can add these later.
-        </span>
-      </div>
-
-      {error && <p className="text-[13px] text-red">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={loading}
-        className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+    <MotionConfig reducedMotion="user">
+      <motion.form
+        onSubmit={handleSubmit}
+        noValidate
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
+        className="flex flex-col gap-4"
       >
-        {loading ? "Saving…" : "Save and continue"}
-      </button>
-    </form>
+        <Progress steps={steps} index={index} onJump={(id) => goTo(id, -1)} />
+
+        <AutoHeight animate={moving}>
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
+            <motion.section
+              key={stepId}
+              custom={direction}
+              variants={slide}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              className="pt-3"
+            >
+              <h2
+                ref={focusHeading}
+                tabIndex={-1}
+                className="text-[17px] font-semibold tracking-tight text-text0 outline-none"
+              >
+                {STEP_META[stepId].title}
+              </h2>
+              <p className="mt-1 text-[13px] leading-snug text-text2">{STEP_META[stepId].description}</p>
+
+              <div className="mt-5">
+                {stepId === "degree" && <DegreeStep s={s} />}
+                {stepId === "background" && <BackgroundStep s={s} />}
+                {stepId === "credits" && <CreditsStep s={s} />}
+                {stepId === "residence" && <ResidenceStep s={s} />}
+                {stepId === "review" && <ReviewStep s={s} onEdit={edit} />}
+              </div>
+            </motion.section>
+          </AnimatePresence>
+        </AutoHeight>
+
+        <div className="flex flex-col gap-3 pt-2">
+          <div aria-live="polite">
+            {blocker && <p className="text-[12.5px] text-text3">{blocker}</p>}
+            {isLast && s.error && <p className="text-[13px] text-red">{s.error}</p>}
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            {index > 0 ? (
+              <button
+                type="button"
+                onClick={back}
+                className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
+              >
+                Back
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex items-center gap-4">
+              {s.reviewReturn && !isLast && (
+                <button
+                  type="button"
+                  disabled={!!blocker}
+                  onClick={() => goTo("review", 1)}
+                  className="text-[13px] font-medium text-accent underline disabled:opacity-60"
+                >
+                  Back to review
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={!!blocker || s.loading}
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-opacity duration-150 disabled:opacity-60"
+              >
+                {primaryLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      </motion.form>
+    </MotionConfig>
   );
 }
