@@ -8,8 +8,17 @@ import { describeBucketMatch, type BucketProgress } from "@/lib/degree-requireme
 import type { RequirementBucketDef } from "@/lib/degree-requirements/types";
 import type { PrereqViolation } from "@/lib/prereq-check";
 import type { ProgrammeNudge } from "@/lib/minors/nudges";
-import { entryPhase, termPhase, type CurrentTerm, type EntryPhase } from "@/lib/plan-status";
+import {
+  automaticPhase,
+  entryPhase,
+  PHASE_TO_OVERRIDE,
+  termPhase,
+  type CurrentTerm,
+  type EntryPhase,
+  type PhaseOverrideValue,
+} from "@/lib/plan-status";
 import { ANYTIME_UNITS, canUseSu, suUsage } from "@/lib/su-budget";
+import { PhaseTag, type SemesterChoice } from "./phase-tag";
 import { ProgrammeNudges } from "./programme-nudges";
 import { SuBudgetDialog, type SuDialogEntry } from "./su-budget-dialog";
 import { ViolationBadge } from "./violation-badge";
@@ -24,6 +33,8 @@ type Entry = {
   status: "COMPLETED" | "PLANNED" | "RESERVED";
   requirementTag: string | null;
   isSU: boolean;
+  // A Done / In progress / Planned tag the student picked by hand; null when it follows the semester and the date.
+  phaseOverride: PhaseOverrideValue | null;
 };
 
 // What the S/U button on a card shows: absent when the module can't be S/U'd at all (no button), otherwise on or
@@ -96,22 +107,6 @@ type Props = {
   // Shows the Admin nav link below. Computed server-side from User.isAdmin —
   // see src/lib/admin.ts; this component never decides admin-ness itself.
   isAdmin: boolean;
-};
-
-// A module's status isn't picked by hand: it follows from where it sits (see src/lib/plan-status.ts), so these
-// are read-only labels.
-const PHASE_LABEL: Record<EntryPhase, string> = {
-  past: "Done",
-  current: "In progress",
-  future: "Planned",
-  reserved: "Reserved",
-};
-
-const PHASE_CLASS: Record<EntryPhase, string> = {
-  past: "bg-green-bg text-green border border-green-border",
-  current: "bg-page text-accent border border-accent",
-  future: "bg-amber-bg text-amber border border-amber-border",
-  reserved: "bg-seg-bg text-text2 border border-border",
 };
 
 const COLUMN_TAG: Partial<Record<EntryPhase, string>> = { past: "Done", current: "Now" };
@@ -193,6 +188,14 @@ export function PlannerBoard({
   }
 
   const semesters = buildColumns(semesterEntries, extraYears);
+  // Where a reserved module can be planned from its tag: every semester on the grid, with what the date says
+  // about it.
+  const semesterChoices: SemesterChoice[] = semesters.map((col) => ({
+    academicYear: col.academicYear,
+    semester: col.semester,
+    label: `Year ${col.academicYear} · Sem ${col.semester}`,
+    phase: termPhase(col.academicYear, col.semester, currentTerm),
+  }));
   const groupOrder = ["Common Curriculum", "Programme Requirements", "Unrestricted Electives"];
   const bucketsByGroup = groupOrder.map((group) => ({
     group,
@@ -243,10 +246,17 @@ export function PlannerBoard({
     router.refresh();
   }
 
-  // Parking a module in the Reserved bin is the one status change left: everything else follows from the
-  // semester it's in. The server also takes it off S/U, since a reserved module isn't in a semester yet.
+  // Parking a module in the Reserved bin. The server also takes it off S/U and drops any hand-picked tag, since
+  // a reserved module isn't in a semester yet.
   function reserveEntry(id: string) {
     return patchEntry(id, { status: "RESERVED" });
+  }
+
+  // Clicking a card's tag. Reserved moves the module into the bin; the other three are a hand-picked override of
+  // what the semester and date say (the server drops it again if it's the tag they'd give anyway).
+  function pickPhase(id: string, phase: EntryPhase) {
+    if (phase === "reserved") return reserveEntry(id);
+    return patchEntry(id, { phaseOverride: PHASE_TO_OVERRIDE[phase] });
   }
 
   // Drag-and-drop between semester columns uses the same PATCH endpoint as every
@@ -706,6 +716,10 @@ export function PlannerBoard({
                                 }
                                 onDelete={() => deleteEntry(entry.id)}
                                 phase={entryPhase(entry, currentTerm)}
+                                automatic={automaticPhase(entry, currentTerm)}
+                                onPickPhase={(p) => pickPhase(entry.id, p)}
+                                semesterChoices={semesterChoices}
+                                onMoveTo={(y, s) => moveEntry(entry.id, y, s)}
                                 su={suControlFor(entry)}
                                 onToggleSu={() => toggleSu(entry)}
                               />
@@ -787,6 +801,10 @@ export function PlannerBoard({
                   onRequestAnalysis={() => entry.moduleCode && requestAnalysis(entry.moduleCode)}
                   onDelete={() => deleteEntry(entry.id)}
                   phase="reserved"
+                  automatic="reserved"
+                  onPickPhase={(p) => pickPhase(entry.id, p)}
+                  semesterChoices={semesterChoices}
+                  onMoveTo={(y, s) => moveEntry(entry.id, y, s)}
                   su={null}
                   onToggleSu={() => {}}
                 />
@@ -911,6 +929,10 @@ export function PlannerBoard({
                     onRequestAnalysis={() => entry.moduleCode && requestAnalysis(entry.moduleCode)}
                     onDelete={() => deleteEntry(entry.id)}
                     phase={entryPhase(entry, currentTerm)}
+                    automatic={automaticPhase(entry, currentTerm)}
+                    onPickPhase={(p) => pickPhase(entry.id, p)}
+                    semesterChoices={semesterChoices}
+                    onMoveTo={(y, s) => moveEntry(entry.id, y, s)}
                     su={suControlFor(entry)}
                     onToggleSu={() => toggleSu(entry)}
                     onHoverStart={() => setHoveredEntryId(entry.id)}
@@ -1112,6 +1134,10 @@ function EntryCard({
   onRequestAnalysis,
   onDelete,
   phase,
+  automatic,
+  onPickPhase,
+  semesterChoices,
+  onMoveTo,
   su,
   onToggleSu,
   onHoverStart,
@@ -1130,8 +1156,14 @@ function EntryCard({
   requesting: boolean;
   onRequestAnalysis: () => void;
   onDelete: () => void;
-  // Done / in progress / planned / reserved, worked out from where the module sits - shown, not chosen.
+  // Done / in progress / planned / reserved: what the card shows, and what it would show if the student hadn't
+  // picked a tag by hand (worked out from where the module sits). Clicking the tag changes it.
   phase: EntryPhase;
+  automatic: EntryPhase;
+  onPickPhase: (phase: EntryPhase) => void;
+  // Where a reserved module can go from its tag's menu.
+  semesterChoices: SemesterChoice[];
+  onMoveTo: (academicYear: number, semester: number) => void;
   su: SuControl | null;
   onToggleSu: () => void;
   // Only wired up from the "by semester" grid - used to drive the
@@ -1200,11 +1232,13 @@ function EntryCard({
       </div>
 
       <div className="mt-1.5 flex items-center gap-1.5">
-        <span
-          className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold ${PHASE_CLASS[phase]}`}
-        >
-          {PHASE_LABEL[phase]}
-        </span>
+        <PhaseTag
+          phase={phase}
+          automatic={automatic}
+          onPickPhase={onPickPhase}
+          semesterChoices={semesterChoices}
+          onMoveTo={onMoveTo}
+        />
         {su ? (
           <button
             type="button"

@@ -137,6 +137,15 @@ enum PlanStatus {
   RESERVED // held for a college / programme requirement, not yet a real module
 }
 
+// A tag the student picked by hand on a module in a semester, in place of the one the date gives it
+// (src/lib/plan-status.ts). Only ever set on modules that sit in a semester; the Reserved bin is a placement, not
+// an override.
+enum PhaseOverride {
+  DONE
+  IN_PROGRESS
+  PLANNED
+}
+
 model PlannerEntry {
   id           String     @id @default(cuid())
   userId       String
@@ -155,6 +164,9 @@ model PlannerEntry {
   // student added to the Reserved bin by hand.
   rcSlotId String?
   isSU         Boolean    @default(false) // uses the S/U option; only ever set on modules NUS allows S/U on (src/lib/su-budget.ts)
+  // Null (the usual case) means the Done / In progress / Planned tag follows the semester and today's date. Cleared
+  // whenever the module moves to a different semester.
+  phaseOverride PhaseOverride?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 

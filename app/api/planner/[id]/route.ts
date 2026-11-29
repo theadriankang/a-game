@@ -6,8 +6,10 @@ import { dbErrorResponse } from "@/lib/api-error";
 import { getModuleInfo, NUSMODS_ACAD_YEAR } from "@/lib/nusmods";
 import { canUseSu, firstYearWindowYears, isSuEligible } from "@/lib/su-budget";
 import { duplicateMessage, findDuplicateEntry } from "@/lib/planner-duplicates";
+import { currentTerm, PHASE_TO_OVERRIDE, termPhase } from "@/lib/plan-status";
 
 const planStatusValues = ["COMPLETED", "PLANNED", "RESERVED"] as const;
+const phaseOverrideValues = ["DONE", "IN_PROGRESS", "PLANNED"] as const;
 
 // Every field optional: this backs both "move to another semester" (drag-
 // and-drop) and "change status" (e.g. mark as S/U candidate) with one route,
@@ -21,6 +23,8 @@ const updateEntrySchema = z.object({
   status: z.enum(planStatusValues).optional(),
   requirementTag: z.string().trim().max(60).nullable().optional(),
   isSU: z.boolean().optional(),
+  // The Done / In progress / Planned tag picked by hand; null goes back to the one the semester and date give.
+  phaseOverride: z.enum(phaseOverrideValues).nullable().optional(),
   // Other entries to take off S/U in the same request. The planner sends this when putting this entry on S/U
   // (or moving it) would bust the budget and the student chose which modules to drop to make room.
   offSU: z.array(z.string()).max(200).optional(),
@@ -136,6 +140,29 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     const next = { ...existing, ...data };
+
+    // A hand-picked tag only means something for a module in a semester: the Reserved bin is a placement of its
+    // own, and exempted credit is always done.
+    if (next.status === "RESERVED" || next.academicYear < 1) {
+      if (fields.phaseOverride) {
+        return NextResponse.json(
+          { error: "Only a module in a semester can be marked done, in progress or planned." },
+          { status: 400 }
+        );
+      }
+      data.phaseOverride = null;
+    } else if (fields.phaseOverride === undefined) {
+      // The tag was picked for the semester the module was in, so a move to another one starts afresh.
+      if (next.academicYear !== existing.academicYear || next.semester !== existing.semester) {
+        data.phaseOverride = null;
+      }
+    } else if (fields.phaseOverride !== null) {
+      // Picking the tag the date would give anyway means "follow the date" again, so it can keep moving from
+      // planned to in progress to done by itself instead of being pinned.
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { matriculationYear: true } });
+      const automatic = termPhase(next.academicYear, next.semester, currentTerm(user?.matriculationYear));
+      if (PHASE_TO_OVERRIDE[automatic] === fields.phaseOverride) data.phaseOverride = null;
+    }
 
     // A reserved module isn't in any semester yet, so it can't be on S/U: refuse a request to put one on S/U,
     // and quietly take an entry off S/U when it goes into the bin.

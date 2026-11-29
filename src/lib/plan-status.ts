@@ -1,13 +1,31 @@
-// A module's status in the plan isn't something the student picks: it follows from where they put it.
+// A module's status in the plan follows from where they put it, unless the student overrides it.
 //   - in a semester that is over            -> done
 //   - in the semester they're in right now  -> in progress
 //   - in a later semester                   -> planned
 //   - in the Reserved bin (no semester yet) -> reserved
-// Only "reserved" is stored (PlannerEntry.status = RESERVED, slot 0/0). Everything else is worked out from the
-// date every time the plan is read, so a module moves from planned to in progress to done by itself as the
-// semesters go by, with nothing to keep in sync.
+// "Reserved" is stored (PlannerEntry.status = RESERVED, slot 0/0). The rest is worked out from the date every time
+// the plan is read, so a module moves from planned to in progress to done by itself as the semesters go by, with
+// nothing to keep in sync - until the student picks a tag by hand (PlannerEntry.phaseOverride), which then wins
+// over the date for that module until it moves to another semester or they pick the automatic tag again.
 
 export type StoredStatus = "COMPLETED" | "PLANNED" | "RESERVED";
+
+/** A tag picked by hand; mirrors the PhaseOverride enum in the Prisma schema. */
+export type PhaseOverrideValue = "DONE" | "IN_PROGRESS" | "PLANNED";
+
+/** The phase a hand-picked tag stands for. */
+export const OVERRIDE_TO_PHASE: Record<PhaseOverrideValue, TermPhase> = {
+  DONE: "past",
+  IN_PROGRESS: "current",
+  PLANNED: "future",
+};
+
+/** The tag to store for a phase. */
+export const PHASE_TO_OVERRIDE: Record<TermPhase, PhaseOverrideValue> = {
+  past: "DONE",
+  current: "IN_PROGRESS",
+  future: "PLANNED",
+};
 
 /** Where a slot sits relative to today. */
 export type TermPhase = "past" | "current" | "future";
@@ -63,11 +81,26 @@ export function termPhase(academicYear: number, semester: number, current: Curre
   return "future";
 }
 
-type Placed = { status: StoredStatus; academicYear: number; semester: number };
+type Placed = {
+  status: StoredStatus;
+  academicYear: number;
+  semester: number;
+  phaseOverride?: PhaseOverrideValue | null;
+};
 
-export function entryPhase(entry: Placed, current: CurrentTerm | null): EntryPhase {
+/** What the date says about a module in a semester, ignoring any tag the student picked. */
+export function automaticPhase(entry: Placed, current: CurrentTerm | null): EntryPhase {
   if (entry.status === "RESERVED") return "reserved";
   return termPhase(entry.academicYear, entry.semester, current);
+}
+
+export function entryPhase(entry: Placed, current: CurrentTerm | null): EntryPhase {
+  // Only a module in a real semester can be overridden: the Reserved bin is its own state, and exempted credit
+  // (slot 0/0) is always done.
+  if (entry.phaseOverride && entry.status !== "RESERVED" && entry.academicYear >= 1) {
+    return OVERRIDE_TO_PHASE[entry.phaseOverride];
+  }
+  return automaticPhase(entry, current);
 }
 
 /**
