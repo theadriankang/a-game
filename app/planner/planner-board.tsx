@@ -169,7 +169,7 @@ export function PlannerBoard({
   const [extraYears, setExtraYears] = useState<number[]>([]);
   const [draggingEntryId, setDraggingEntryId] = useState<string | null>(null);
   const [draggingChip, setDraggingChip] = useState<StillToClearEntry | null>(null);
-  const [sidebarTab, setSidebarTab] = useState<"overview" | "clear">("overview");
+  const [breakdownTab, setBreakdownTab] = useState<"overview" | "clear">("overview");
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
   const [view, setView] = useState<"semester" | "requirement">("semester");
@@ -365,7 +365,7 @@ export function PlannerBoard({
   const totalCompleted = buckets.reduce((sum, b) => sum + b.completedMc, 0);
 
   return (
-    <div className="min-h-screen bg-page text-text0">
+    <div className="flex min-h-screen flex-col bg-page text-text0">
       <header className="flex items-center justify-between border-b border-border bg-surface px-7 py-4">
         <div>
           <div className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">
@@ -435,210 +435,7 @@ export function PlannerBoard({
         </div>
       </header>
 
-      <div className="flex items-start gap-0">
-        <aside className="min-h-[calc(100vh-73px)] w-[280px] shrink-0 border-r border-border p-5">
-          <div className="mb-4 inline-flex w-full gap-0.5 rounded-lg border border-border bg-surface p-0.5">
-            {(["overview", "clear"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setSidebarTab(tab)}
-                className={`flex-1 rounded-md px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
-                  sidebarTab === tab ? "bg-accent text-white" : "text-text2 hover:text-text1"
-                }`}
-              >
-                {tab === "overview" ? "Overview" : "Still to clear"}
-              </button>
-            ))}
-          </div>
-
-          {sidebarTab === "clear" ? (
-            <div>
-              <div className="mb-1.5 flex items-baseline justify-between text-[13px] font-semibold">
-                <span>Still to clear</span>
-                <span className="tabular-nums text-text2">
-                  {stillToClear.length === 0
-                    ? "All placed"
-                    : `${stillToClear.length} module${stillToClear.length === 1 ? "" : "s"}`}
-                </span>
-              </div>
-              <div className="mb-4 text-[10.5px] leading-snug text-text3">
-                Specifically-named modules your degree still expects, not yet in your plan. Drag one
-                straight into a semester (or the Reserved bin).
-              </div>
-
-              {stillToClear.length === 0 ? (
-                <div className="text-[12.5px] text-text3">
-                  Every specifically-named requirement is already in your plan.
-                </div>
-              ) : (
-                stillToClearByBucket.map(([bucketId, { bucketLabel, items }]) => (
-                  <div key={bucketId} className="mb-4">
-                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
-                      {bucketLabel}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {items.map((item) => (
-                        <div
-                          key={item.moduleCode}
-                          draggable
-                          onDragStart={(e) => {
-                            setDraggingChip(item);
-                            e.dataTransfer.setData("text/plain", item.moduleCode);
-                            e.dataTransfer.effectAllowed = "copy";
-                          }}
-                          onDragEnd={() => setDraggingChip(null)}
-                          title={`${item.title} · ${item.mc} MC`}
-                          className={`inline-flex cursor-grab items-center gap-1.5 rounded-full border border-border bg-page px-2.5 py-1 text-[12px] font-semibold text-text1 transition-opacity active:cursor-grabbing ${
-                            draggingChip?.moduleCode === item.moduleCode ? "opacity-40" : ""
-                          }`}
-                        >
-                          {item.moduleCode}
-                          <span className="rounded-full bg-seg-bg px-1.5 py-px text-[10px] font-semibold text-text3">
-                            {item.mc}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          ) : (
-          <>
-          <div className="mb-4">
-            <div className="flex items-baseline justify-between text-[13px] font-semibold">
-              <span>Overall</span>
-              <span className="tabular-nums text-text2">
-                {totalCompleted}/{totalRequired} MC
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 rounded-full bg-border">
-              <div
-                className="h-full rounded-full bg-accent"
-                style={{
-                  width: `${Math.min(100, (totalCompleted / Math.max(1, totalRequired)) * 100)}%`,
-                }}
-              />
-            </div>
-            <div className="mt-1 text-[11px] text-text3">
-              {degreeTotalMc} MC total for the degree
-            </div>
-          </div>
-
-          {bucketsByGroup.map(({ group, buckets: groupBuckets }) => (
-            <div key={group} className="mb-4">
-              <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
-                {group}
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {groupBuckets.map((bucket) => {
-                  const def = bucketDefs.find((b) => b.id === bucket.bucketId);
-                  return (
-                    <div key={bucket.bucketId}>
-                      <div className="flex items-baseline justify-between text-[12.5px]">
-                        <span className="text-text1">{bucket.label}</span>
-                        <span className="tabular-nums text-text3">
-                          {bucket.completedMc}/{bucket.requiredMc}
-                        </span>
-                      </div>
-                      {def ? (
-                        <div className="mt-0.5 text-[10.5px] leading-snug text-text3">
-                          {describeBucketMatch(def)}
-                        </div>
-                      ) : null}
-                      <div className="mt-1 h-[5px] rounded-full bg-border">
-                        <div
-                          className="h-full rounded-full bg-green transition-[width] duration-300"
-                          style={{
-                            width: `${Math.min(100, (bucket.completedMc / Math.max(1, bucket.requiredMc)) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          <div className="mb-4 border-t border-border pt-4">
-            <div className="flex items-baseline justify-between text-[12.5px]">
-              <span className="text-text1">S/U budget</span>
-              <span className="tabular-nums text-text3">
-                {suUsedMc.usedMc}/{suBudgetTotalMc} MC
-              </span>
-            </div>
-            <div className="mt-1 h-[5px] rounded-full bg-border">
-              <div
-                className="h-full rounded-full bg-amber transition-[width] duration-300"
-                style={{
-                  width: `${Math.min(100, (suUsedMc.usedMc / Math.max(1, suBudgetTotalMc)) * 100)}%`,
-                }}
-              />
-            </div>
-            {suBudgetTotalMc > 0 ? (
-              <div className="mt-1 text-[10.5px] leading-snug text-text3">
-                {suRemainingMc} MC left
-                {suBudgetTotalMc > ANYTIME_UNITS
-                  ? ` · only ${Math.max(0, Math.min(suRemainingMc, ANYTIME_UNITS - suUsedMc.laterMc))} MC of it usable after year ${suWindowYears}`
-                  : ""}
-              </div>
-            ) : (
-              <div className="mt-1 text-[10.5px] leading-snug text-text3">
-                The S/U option doesn&rsquo;t apply to you.
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-border pt-4">
-            <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
-              Exempted / already taken
-            </div>
-            <div className="mb-1.5 text-[10.5px] leading-snug text-text3">
-              Credited outside the normal semester grid - APCs, winter/summer school, or anything
-              you&rsquo;re officially exempted from, not just a semester you&rsquo;re taking it in.
-            </div>
-            {exemptionEntries.length > 0 ? (
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {exemptionEntries.map((entry) => (
-                  <span
-                    key={entry.id}
-                    className="group inline-flex items-center gap-1 rounded-full border border-green-border bg-green-bg px-2 py-0.5 text-[11px] font-semibold text-green"
-                  >
-                    {entry.moduleCode}
-                    <button
-                      onClick={() => deleteEntry(entry.id)}
-                      aria-label={`Remove ${entry.moduleCode}`}
-                      className="text-green opacity-60 transition-opacity hover:opacity-100"
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {addingTo === "exemption" ? (
-              <AddEntryForm
-                academicYear={exemptionYear}
-                semester={exemptionSemester}
-                status="COMPLETED"
-                onSubmit={addEntry}
-                onCancel={() => setAddingTo(null)}
-              />
-            ) : (
-              <button
-                onClick={() => setAddingTo("exemption")}
-                className="w-full rounded-lg border border-dashed border-border py-1.5 text-[12px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
-              >
-                + Add exempted module
-              </button>
-            )}
-          </div>
-          </>
-          )}
-        </aside>
-
+      <div className="flex flex-1 flex-col">
         <main className="flex flex-1 flex-col overflow-x-auto p-5">
           <ProgrammeNudges nudges={programmeNudges} />
           {actionError ? (
@@ -733,13 +530,13 @@ export function PlannerBoard({
               ))}
             </div>
           ) : (
-          <div className="relative">
+          <div className="relative flex flex-1 flex-col">
           <PrereqConnectorOverlay
             containerRef={gridRowRef}
             hoveredEntryId={hoveredEntryId}
             entries={semesterEntries}
           />
-          <div className="flex gap-4" ref={gridRowRef}>
+          <div className="flex flex-1 gap-4" ref={gridRowRef}>
           <div
             onDragOver={(e) => {
               if (!draggingEntryId && !draggingChip) return;
@@ -978,6 +775,204 @@ export function PlannerBoard({
           </div>
           )}
         </main>
+
+        <section className="border-t border-border px-5 py-1">
+          <div className="mb-1 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <div className="inline-flex w-fit gap-0.5 rounded-lg border border-border bg-surface p-px">
+              {(["overview", "clear"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setBreakdownTab(tab)}
+                  className={`rounded-md px-2.5 py-0.5 text-[11.5px] font-semibold leading-[14px] transition-colors duration-150 ${
+                    breakdownTab === tab ? "bg-accent text-white" : "text-text2 hover:text-text1"
+                  }`}
+                >
+                  {tab === "overview" ? "Overview" : "Still to clear"}
+                </button>
+              ))}
+            </div>
+
+            {breakdownTab === "clear" ? (
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="tabular-nums text-[12.5px] font-semibold text-text2">
+                  {stillToClear.length === 0
+                    ? "All placed"
+                    : `${stillToClear.length} module${stillToClear.length === 1 ? "" : "s"}`}
+                </span>
+                <span className="text-[10.5px] text-text3">
+                  Specifically-named modules your degree still expects, not yet in your plan. Drag
+                  one straight into a semester (or the Reserved bin).
+                </span>
+              </div>
+            ) : (
+              <>
+                <div
+                  className="flex items-center gap-2"
+                  title={`${degreeTotalMc} MC total for the degree`}
+                >
+                  <span className="text-[12.5px] font-semibold">Overall</span>
+                  <div className="h-1.5 w-32 shrink-0 rounded-full bg-border">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{
+                        width: `${Math.min(100, (totalCompleted / Math.max(1, totalRequired)) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="tabular-nums text-[12.5px] font-semibold text-text2">
+                    {totalCompleted}/{totalRequired} MC
+                  </span>
+                </div>
+
+                <div
+                  className="ml-auto flex items-center gap-2"
+                  title={
+                    suBudgetTotalMc > 0
+                      ? `${suRemainingMc} MC of S/U budget left${
+                          suBudgetTotalMc > ANYTIME_UNITS
+                            ? ` · only ${Math.max(0, Math.min(suRemainingMc, ANYTIME_UNITS - suUsedMc.laterMc))} MC of it usable after year ${suWindowYears}`
+                            : ""
+                        }`
+                      : "The S/U option doesn’t apply to you."
+                  }
+                >
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">
+                    S/U budget
+                  </span>
+                  {suBudgetTotalMc > 0 ? (
+                    <>
+                      <div className="h-[5px] w-20 shrink-0 rounded-full bg-border">
+                        <div
+                          className="h-full rounded-full bg-amber transition-[width] duration-300"
+                          style={{
+                            width: `${Math.min(100, (suUsedMc.usedMc / Math.max(1, suBudgetTotalMc)) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                      <span className="tabular-nums text-[12px] text-text3">
+                        {suUsedMc.usedMc}/{suBudgetTotalMc} MC · {suRemainingMc} left
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[12px] text-text3">doesn&rsquo;t apply to you</span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-wide text-text3"
+                    title="Exempted / already taken: credited outside the normal semester grid - APCs, winter/summer school, or anything you’re officially exempted from, not just a semester you’re taking it in."
+                  >
+                    Exempted
+                  </span>
+                  {exemptionEntries.map((entry) => (
+                    <span
+                      key={entry.id}
+                      className="group inline-flex items-center gap-1 rounded-full border border-green-border bg-green-bg px-2 py-px text-[11px] font-semibold text-green"
+                    >
+                      {entry.moduleCode}
+                      <button
+                        onClick={() => deleteEntry(entry.id)}
+                        aria-label={`Remove ${entry.moduleCode}`}
+                        className="text-green opacity-60 transition-opacity hover:opacity-100"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                  {addingTo === "exemption" ? null : (
+                    <button
+                      onClick={() => setAddingTo("exemption")}
+                      className="rounded-full border border-dashed border-border px-2.5 py-px text-[11px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+                    >
+                      + Add exempted
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {breakdownTab === "overview" && addingTo === "exemption" ? (
+            <div className="mb-2 max-w-[260px]">
+              <AddEntryForm
+                academicYear={exemptionYear}
+                semester={exemptionSemester}
+                status="COMPLETED"
+                onSubmit={addEntry}
+                onCancel={() => setAddingTo(null)}
+              />
+            </div>
+          ) : null}
+
+          {breakdownTab === "clear" ? (
+            stillToClear.length === 0 ? (
+              <div className="text-[12.5px] text-text3">
+                Every specifically-named requirement is already in your plan.
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {stillToClearByBucket.map(([bucketId, { bucketLabel, items }]) => (
+                  <div key={bucketId} className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-text3">
+                      {bucketLabel}
+                    </span>
+                    {items.map((item) => (
+                      <div
+                        key={item.moduleCode}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingChip(item);
+                          e.dataTransfer.setData("text/plain", item.moduleCode);
+                          e.dataTransfer.effectAllowed = "copy";
+                        }}
+                        onDragEnd={() => setDraggingChip(null)}
+                        title={`${item.title} · ${item.mc} MC`}
+                        className={`inline-flex cursor-grab items-center gap-1.5 rounded-full border border-border bg-page px-2.5 py-0.5 text-[11.5px] font-semibold text-text1 transition-opacity active:cursor-grabbing ${
+                          draggingChip?.moduleCode === item.moduleCode ? "opacity-40" : ""
+                        }`}
+                      >
+                        {item.moduleCode}
+                        <span className="rounded-full bg-seg-bg px-1.5 py-px text-[10px] font-semibold text-text3">
+                          {item.mc}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {bucketsByGroup.map(({ group, buckets: groupBuckets }) =>
+                groupBuckets.map((bucket, i) => {
+                  const def = bucketDefs.find((b) => b.id === bucket.bucketId);
+                  const pill = (
+                    <BucketPill
+                      key={bucket.bucketId}
+                      label={bucket.label}
+                      completed={bucket.completedMc}
+                      required={bucket.requiredMc}
+                      title={def ? `${bucket.label} - ${describeBucketMatch(def)}` : bucket.label}
+                    />
+                  );
+                  // The group name rides along with its first pill so it can never be stranded at the
+                  // end of a line.
+                  return i === 0 ? (
+                    <div key={bucket.bucketId} className="flex items-center gap-2 pl-1">
+                      <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-text3">
+                        {group}
+                      </span>
+                      {pill}
+                    </div>
+                  ) : (
+                    pill
+                  );
+                })
+              )}
+            </div>
+          )}
+        </section>
       </div>
 
       {suConflict && conflictEntry ? (
@@ -997,6 +992,41 @@ export function PlannerBoard({
           onDone={applySuChoice}
         />
       ) : null}
+    </div>
+  );
+}
+
+// One requirement bucket as a slim pill: name and MC count on a single line, with the progress bar tucked
+// along the bottom edge so the whole thing stays about 23px tall.
+function BucketPill({
+  label,
+  completed,
+  required,
+  title,
+}: {
+  label: string;
+  completed: number;
+  required: number;
+  title: string;
+}) {
+  const pct = Math.min(100, (completed / Math.max(1, required)) * 100);
+  return (
+    <div
+      title={title}
+      className="relative w-[150px] overflow-hidden rounded-md border border-border bg-surface px-2 pb-[5px] pt-0.5"
+    >
+      <div className="flex items-baseline justify-between gap-1.5 text-[11px] leading-[14px]">
+        <span className="truncate text-text1">{label}</span>
+        <span className="shrink-0 tabular-nums text-text3">
+          {completed}/{required}
+        </span>
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-[2px] bg-border">
+        <div
+          className="h-full bg-green transition-[width] duration-300"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
     </div>
   );
 }
