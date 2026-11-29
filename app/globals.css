@@ -114,7 +114,7 @@ body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: radial-gradient(ellipse 85% 85% at 50% -5%, var(--glass-tint-color), transparent 70%);
+  background-image: radial-gradient(ellipse 45% 60% at 50% -5%, var(--glass-tint-color), transparent 70%);
   opacity: var(--glass-opacity);
   transition: opacity 0.3s ease, background-color 0.3s ease;
 }
