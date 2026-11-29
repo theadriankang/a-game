@@ -539,7 +539,15 @@ export function PlannerBoard({
             hoveredEntryId={hoveredEntryId}
             entries={semesterEntries}
           />
-          <div className="flex flex-1 gap-4" ref={gridRowRef}>
+          {/* The row is as wide as all its columns (not just the scroll viewport) so the sticky Reserved bin below has
+              a containing block that spans the whole scroll distance. */}
+          <div className="flex w-max min-w-full flex-1 gap-4" ref={gridRowRef}>
+          {/* Reserved stays pinned to the left edge while the semesters scroll behind it. The wrapper is opaque and
+              reaches out over the container's left padding and the gap to the first semester (the negative margins
+              cancel the extra padding, so the layout at scroll 0 is unchanged) so nothing peeks through beside the
+              bin; the bin's own drag-over tint stays translucent on top of it. Sticky offsets are measured from the
+              scroller's content box, so -left-5 cancels its px-5 and pins the wrapper flush to the screen edge. */}
+          <div className="sticky -left-5 z-10 -ml-5 -mr-4 flex shrink-0 bg-page pl-5 pr-4">
           <div
             onDragOver={(e) => {
               if (!draggingEntryId && !draggingChip) return;
@@ -627,6 +635,7 @@ export function PlannerBoard({
                 + Add module
               </button>
             )}
+          </div>
           </div>
 
           {semesters.map((col) => {
