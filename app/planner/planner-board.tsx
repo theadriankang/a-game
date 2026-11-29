@@ -776,7 +776,7 @@ export function PlannerBoard({
           )}
         </main>
 
-        <section className="border-t border-border px-5 py-1">
+        <section className="sticky bottom-0 z-20 border-t border-border bg-page px-5 py-1">
           <div className="mb-1 flex flex-wrap items-center gap-x-5 gap-y-1">
             <div className="inline-flex w-fit gap-0.5 rounded-lg border border-border bg-surface p-px">
               {(["overview", "clear"] as const).map((tab) => (
