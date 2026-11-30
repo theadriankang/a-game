@@ -125,6 +125,93 @@ const RESERVED_KEY = "reserved";
 const BASE_YEARS = [1, 2, 3, 4];
 const SEMESTERS = [1, 2];
 
+// A Special Term or an overseas Winter/Summer/Exchange/NOC programme the student has added to the tail of the
+// grid. These sit alongside the regular Year/Sem columns but don't (yet) have a real academicYear/semester slot
+// of their own in the database - see the prototype note by the tail buttons below for why.
+type OverseasColumn = {
+  id: string;
+  kind: "specialTerm" | "overseas";
+  title: string;
+  note: string;
+  // The grid places this column right after that year's Sem 2, before the next year's Sem 1 - e.g. afterYear 2
+  // sits between "Year 2 · Sem 2" and "Year 3 · Sem 1", whether it's a Special Term after Year 2 or a Winter/
+  // Summer Programme the student did during Year 2.
+  afterYear: number;
+};
+
+// A representative slice of NUS's 300+ SEP/overseas partner universities (university-wide partnerships, from
+// https://nus.edu.sg/gro/global-programmes/student-exchange/partner-universities), for the partner-institution
+// autocomplete below. Not exhaustive - faculty-level-only partnerships and the full regional breadth aren't all
+// here - but enough to suggest-as-you-type for the common ones.
+const PARTNER_INSTITUTIONS = [
+  "Adelaide University (University of Adelaide)", "Australian National University", "Monash University",
+  "University of Melbourne", "University of New South Wales", "University of Queensland", "University of Sydney",
+  "University of Western Australia", "Chongqing University", "Fudan University", "Nanjing University",
+  "Peking University", "Shanghai Jiao Tong University", "Sun Yat-sen University", "Tongji University",
+  "Tsinghua University", "Xiamen University", "Zhejiang University", "Chinese University of Hong Kong",
+  "City University of Hong Kong", "Hong Kong Polytechnic University", "University of Hong Kong",
+  "Hong Kong University of Science and Technology", "Indian Institute of Technology Bombay",
+  "Universitas Gadjah Mada", "University of Indonesia", "Institute of Science Tokyo (formerly Tokyo Tech)",
+  "Keio University", "Kyoto University", "Kyushu University", "Nagoya University", "University of Osaka",
+  "University of Tokyo", "Tohoku University", "Waseda University", "University of Malaya",
+  "University of Auckland", "University of Canterbury", "University of Otago", "Victoria University of Wellington",
+  "Korea Advanced Institute of Science and Technology (KAIST)", "Korea University",
+  "Pohang University of Science and Technology (POSTECH)", "Seoul National University", "Yonsei University",
+  "Ewha Womans University", "Hanyang University", "Sungkyunkwan University", "National Cheng Kung University",
+  "National Taiwan University", "National Tsing Hua University", "National Yang Ming Chiao Tung University",
+  "Chulalongkorn University", "Mahidol University", "Thammasat University", "Concordia University",
+  "Dalhousie University", "McGill University", "Queen's University (Kingston)", "Simon Fraser University",
+  "University of Alberta", "University of British Columbia", "University of Calgary", "University of Guelph",
+  "University of Ottawa", "University of Toronto", "University of Victoria", "University of Waterloo",
+  "Western University", "York University", "Tecnológico de Monterrey", "Arizona State University",
+  "Boston College", "Boston University", "Brandeis University", "Carnegie Mellon University",
+  "Case Western Reserve University", "Cornell University", "Emory University", "George Washington University",
+  "Georgetown University", "Georgia Institute of Technology", "Northwestern University",
+  "Pennsylvania State University", "Princeton University", "Purdue University", "Rice University",
+  "Texas A&M University", "College of William and Mary", "Tulane University", "University of Arizona",
+  "University of California", "University of Colorado Boulder", "University of Connecticut",
+  "University of Florida", "University of Georgia", "University of Hawaii at Mānoa",
+  "University of Illinois Urbana-Champaign", "University of Maryland", "University of Miami",
+  "University of Michigan", "University of North Carolina at Chapel Hill", "University of Notre Dame",
+  "University of Oregon", "University of Pennsylvania", "University of Pittsburgh",
+  "University of Southern California", "University of Texas at Austin", "University of Virginia",
+  "University of Washington (Seattle)", "University of Wisconsin-Madison", "Duke University",
+  "Johns Hopkins University", "New York University", "Stanford University", "Vanderbilt University",
+  "Washington University in St. Louis", "University of Innsbruck", "KU Leuven", "University of Antwerp",
+  "University of Zagreb", "Charles University", "Czech Technical University in Prague", "Aarhus University",
+  "Technical University of Denmark", "University of Copenhagen", "Tallinn University of Technology",
+  "University of Helsinki", "Aalto University", "CentraleSupélec", "Mines Paris", "INSA Lyon", "Sciences Po",
+  "Université Grenoble Alpes", "University of Freiburg", "Free University of Berlin",
+  "Humboldt University of Berlin", "Karlsruhe Institute of Technology", "LMU Munich", "University of Bonn",
+  "Heidelberg University", "RWTH Aachen University", "Technical University of Munich", "University of Mannheim",
+  "University of Stuttgart", "University of Tübingen", "Budapest University of Technology and Economics",
+  "University of Iceland", "Trinity College Dublin", "University College Cork", "University College Dublin",
+  "University of Bologna", "Bocconi University", "Vilnius University", "Delft University of Technology",
+  "Eindhoven University of Technology", "University of Amsterdam", "Utrecht University", "Leiden University",
+  "Maastricht University", "NTNU", "University of Oslo", "Jagiellonian University", "University of Warsaw",
+  "Warsaw University of Technology", "Universidade Nova de Lisboa", "University of Ljubljana",
+  "Stellenbosch University", "Universidad Autónoma de Madrid", "Universitat Autònoma de Barcelona",
+  "IE University", "Chalmers University of Technology", "KTH Royal Institute of Technology", "Lund University",
+  "Stockholm University", "University of Gothenburg", "Uppsala University", "ETH Zurich", "EPFL",
+  "University of Geneva", "University of Lausanne", "University of Zurich", "University of St. Gallen",
+  "Bilkent University", "Sabancı University", "Durham University", "Imperial College London",
+  "King's College London", "London School of Economics", "Newcastle University",
+  "Queen Mary University of London", "University of Bath", "University of Edinburgh", "University of Liverpool",
+  "University of Manchester", "University of Nottingham", "University of Sheffield", "University of Warwick",
+  "University of York", "University College London", "University of Birmingham", "University of Bristol",
+  "University of Glasgow", "University of Leeds", "University of St Andrews", "University of Cambridge",
+  "University of Oxford", "University of Southampton", "University of Strathclyde",
+];
+
+// A module typed straight into a Special Term / overseas column rather than dragged in from a real semester.
+// These are preview-only (never saved), so they get a lightweight shape instead of the full Entry type.
+type PhantomModule = {
+  id: string;
+  columnId: string;
+  code: string;
+  mc: string;
+};
+
 function buildColumns(entries: Entry[], extraYears: number[]) {
   const years = Array.from(
     new Set([...BASE_YEARS, ...extraYears, ...entries.map((e) => e.academicYear)])
@@ -141,6 +228,18 @@ function buildColumns(entries: Entry[], extraYears: number[]) {
     }
   }
   return columns;
+}
+
+// Merges a user's own drag-reorder of the columns with the natural year-grouped order: whatever they've
+// already placed stays exactly where they put it, and anything new (a year just added, a Special Term /
+// overseas column just created) lands at the end in its natural relative order instead of vanishing from
+// the row entirely just because it wasn't part of an earlier drag.
+function reconcileColumnOrder(defaultOrder: string[], saved: string[] | null): string[] {
+  if (!saved) return defaultOrder;
+  const defaultSet = new Set(defaultOrder);
+  const kept = saved.filter((k) => defaultSet.has(k));
+  const keptSet = new Set(kept);
+  return [...kept, ...defaultOrder.filter((k) => !keptSet.has(k))];
 }
 
 export function PlannerBoard({
@@ -186,6 +285,43 @@ export function PlannerBoard({
   const [actionError, setActionError] = useState<string | null>(null);
   const [suConflict, setSuConflict] = useState<SuConflict | null>(null);
   const [suSaving, setSuSaving] = useState(false);
+
+  // Special Term / overseas programme columns (prototype - see the note by the tail buttons for what's real
+  // here and what isn't yet).
+  const [overseasColumns, setOverseasColumns] = useState<OverseasColumn[]>([]);
+  // A real entry's id -> which overseas column it's been dragged into. Purely a view-level thing: the entry's
+  // actual academicYear/semester in the database never changes just from this, so every other computation
+  // (prereqs, buckets, S/U) still sees it exactly where it really lives.
+  const [columnOverride, setColumnOverride] = useState<Record<string, string>>({});
+  const [phantomModules, setPhantomModules] = useState<PhantomModule[]>([]);
+  const [phantomDraft, setPhantomDraft] = useState<Record<string, { code: string; mc: string }>>({});
+  const [draggingPhantomId, setDraggingPhantomId] = useState<string | null>(null);
+  const [activeAddModal, setActiveAddModal] = useState<null | "specialTerm" | "overseas">(null);
+  // Set while the Special Term / Winter-Summer modal is open to edit an existing column rather than create a
+  // new one - same modal, same form fields, just pre-filled and wired to update/delete instead of add.
+  const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
+  // Set when "Add" on the Special Term / Winter-Summer modal would create a second column that looks like
+  // one already on the grid (same year, and for Winter/Summer, same partner institution too) - a small
+  // confirm step on top of that modal, nudging toward dragging modules into the existing one instead of
+  // creating an actual duplicate.
+  const [duplicateConfirm, setDuplicateConfirm] = useState<{ kind: "specialTerm" | "overseas"; label: string } | null>(
+    null
+  );
+  // Semester columns (keyed "academicYear-semester") removed from the grid because the student simply doesn't
+  // have them - not everyone graduates in the standard 8 semesters. View-only, like everything else here: it
+  // never touches any entry, and is only ever offered for a column that has no modules in it.
+  const [hiddenSemesters, setHiddenSemesters] = useState<Set<string>>(new Set());
+  // A user's own drag-reorder of the columns (semester or Special Term / overseas), layered on top of the
+  // natural year-grouped order below - see reconcileColumnOrder for how the two combine.
+  const [columnOrder, setColumnOrder] = useState<string[] | null>(null);
+  const [draggingColumnKey, setDraggingColumnKey] = useState<string | null>(null);
+  const [stYearGap, setStYearGap] = useState(2);
+  const [stPart1, setStPart1] = useState(true);
+  const [stPart2, setStPart2] = useState(true);
+  const [wsYear, setWsYear] = useState(2);
+  const [wsType, setWsType] = useState("Winter Programme");
+  const [wsInstitution, setWsInstitution] = useState("");
+  const [wsInstitutionOpen, setWsInstitutionOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   // Measured rather than hardcoded, so the content shell below is offset by exactly however tall the
   // header actually renders (it's a fixed element now, so it no longer pushes the rest of the page down
@@ -214,6 +350,86 @@ export function PlannerBoard({
   // last column. Snap points repeat every PITCH px (one column + its gap), so the browser can never need
   // more than one PITCH worth of padding to reach the next valid one - which is small enough to never read
   // as a void, and still guarantees every resting position is a clean, unsliced column boundary.
+  // True while any drag that should scroll/reorder the grid is in progress - a module card, a still-to-clear
+  // chip, a phantom module, or a column itself. Scroll-snap (below) fights with the auto-scroll's own small,
+  // frequent nudges - each one gets immediately sucked back to the nearest snap point, which is what made the
+  // grid feel like it was jumping straight to the end - so snap is switched off for exactly this long.
+  const isDragActive = Boolean(draggingEntryId || draggingChip || draggingPhantomId || draggingColumnKey);
+  // Nudges the grid sideways while dragging a module card (or a column, for reordering) near the left/right
+  // edge of the scroller, so getting a card from a column that's scrolled off-screen doesn't need letting go
+  // of the drag to scroll manually first. Speed ramps up smoothly the closer the pointer gets to the very
+  // edge (rather than snapping straight to a fixed rate) and is driven by requestAnimationFrame using the
+  // real elapsed time between frames, so it scrolls at the same real-world speed regardless of frame rate.
+  // Kept as a ref (not state) since it updates every dragover - no need to re-render for it.
+  const autoScrollRef = useRef<{ speed: number; rafId: number | null; lastTs: number | null }>({
+    speed: 0,
+    rafId: null,
+    lastTs: null,
+  });
+  function autoScrollStep(ts: number) {
+    const state = autoScrollRef.current;
+    if (state.lastTs == null) state.lastTs = ts;
+    const dt = ts - state.lastTs;
+    state.lastTs = ts;
+    if (state.speed !== 0 && gridScrollerRef.current) {
+      gridScrollerRef.current.scrollLeft += (state.speed * dt) / 1000;
+    }
+    if (state.speed !== 0) {
+      state.rafId = requestAnimationFrame(autoScrollStep);
+    } else {
+      state.rafId = null;
+      state.lastTs = null;
+    }
+  }
+  function setAutoScrollSpeed(speed: number) {
+    const state = autoScrollRef.current;
+    state.speed = speed;
+    if (speed !== 0 && state.rafId == null) {
+      state.lastTs = null;
+      state.rafId = requestAnimationFrame(autoScrollStep);
+    }
+  }
+  function stopAutoScroll() {
+    setAutoScrollSpeed(0);
+  }
+  function handleGridDragOver(e: DragEvent<HTMLDivElement>) {
+    if (!isDragActive) {
+      stopAutoScroll();
+      return;
+    }
+    const scroller = gridScrollerRef.current;
+    if (!scroller) {
+      stopAutoScroll();
+      return;
+    }
+    const EDGE = 110;
+    const MAX_SPEED = 900; // px/sec right at the scroller's edge
+    const rect = scroller.getBoundingClientRect();
+    const fromLeft = e.clientX - rect.left;
+    const fromRight = rect.right - e.clientX;
+    if (fromLeft < EDGE) {
+      const intensity = Math.min(1, Math.max(0, (EDGE - fromLeft) / EDGE));
+      setAutoScrollSpeed(-MAX_SPEED * intensity);
+    } else if (fromRight < EDGE) {
+      const intensity = Math.min(1, Math.max(0, (EDGE - fromRight) / EDGE));
+      setAutoScrollSpeed(MAX_SPEED * intensity);
+    } else {
+      stopAutoScroll();
+    }
+  }
+  useEffect(() => {
+    // A drag can end (drop, or Esc / letting go outside any drop target) without ever firing another dragover
+    // over the scroller, which is the only place that would otherwise stop the scroll.
+    window.addEventListener("dragend", stopAutoScroll);
+    window.addEventListener("drop", stopAutoScroll);
+    return () => {
+      window.removeEventListener("dragend", stopAutoScroll);
+      window.removeEventListener("drop", stopAutoScroll);
+      stopAutoScroll();
+      if (autoScrollRef.current.rafId != null) cancelAnimationFrame(autoScrollRef.current.rafId);
+    };
+  }, []);
+
   const [trailingSpacerWidth, setTrailingSpacerWidth] = useState(0);
   useEffect(() => {
     const scroller = gridScrollerRef.current;
@@ -240,7 +456,7 @@ export function PlannerBoard({
     const observer = new ResizeObserver(recompute);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [progressPanelPosition, extraYears, semesterEntries]);
+  }, [progressPanelPosition, extraYears, semesterEntries, overseasColumns]);
 
   async function requestAnalysis(moduleCode: string) {
     setRequestingCode(moduleCode);
@@ -249,7 +465,48 @@ export function PlannerBoard({
     router.refresh();
   }
 
-  const semesters = buildColumns(semesterEntries, extraYears);
+  // An entry dragged into a Special Term / overseas column is hidden from its real column here (view-only -
+  // its row in the database is untouched, see columnOverride above).
+  const visibleSemesterEntries = semesterEntries.filter((e) => !columnOverride[e.id]);
+  const visibleReservedEntries = reservedEntries.filter((e) => !columnOverride[e.id]);
+  const entryById = new Map<string, Entry>();
+  for (const e of semesterEntries) entryById.set(e.id, e);
+  for (const e of reservedEntries) entryById.set(e.id, e);
+  // A column a student doesn't have at all - not everyone graduates in the standard 8 semesters, so a semester
+  // can be removed from the grid entirely rather than just left empty. Only ever offered for a column with no
+  // modules in it (removing one that has modules in it would just hide them, not actually clear the semester).
+  const hiddenSemesterKey = (academicYear: number, semester: number) => `${academicYear}-${semester}`;
+  const semesters = buildColumns(visibleSemesterEntries, extraYears).filter(
+    (col) => !hiddenSemesters.has(hiddenSemesterKey(col.academicYear, col.semester))
+  );
+  // Every year that actually has columns in the grid, in order - used to interleave Special Term / overseas
+  // columns into the right spot rather than always appending them at the very end.
+  const years = Array.from(new Set(semesters.map((col) => col.academicYear))).sort((a, b) => a - b);
+  // Every column that actually appears in the grid (real semester or Special Term / overseas), grouped by
+  // year the same way they render by default - the base that a manual drag-reorder (columnOrder, via
+  // reconcileColumnOrder) then rearranges.
+  const defaultColumnOrder: string[] = years.flatMap((year) => [
+    ...semesters
+      .filter((col) => col.academicYear === year)
+      .map((col) => `sem:${col.academicYear}:${col.semester}`),
+    ...overseasColumns.filter((oc) => oc.afterYear === year).map((oc) => `oc:${oc.id}`),
+  ]);
+  const orderedColumnKeys = reconcileColumnOrder(defaultColumnOrder, columnOrder);
+  const semByKey = new Map(semesters.map((col) => [`sem:${col.academicYear}:${col.semester}`, col]));
+  const ocByKey = new Map(overseasColumns.map((oc) => [`oc:${oc.id}`, oc]));
+  function reorderColumns(draggedKey: string, targetKey: string) {
+    if (draggedKey === targetKey) return;
+    setColumnOrder((prev) => {
+      const base = reconcileColumnOrder(defaultColumnOrder, prev);
+      const from = base.indexOf(draggedKey);
+      const to = base.indexOf(targetKey);
+      if (from === -1 || to === -1) return prev;
+      const next = [...base];
+      next.splice(from, 1);
+      next.splice(to, 0, draggedKey);
+      return next;
+    });
+  }
   // Where a reserved module can be planned from its tag: every semester on the grid, with what the date says
   // about it.
   const semesterChoices: SemesterChoice[] = semesters.map((col) => ({
@@ -634,6 +891,76 @@ export function PlannerBoard({
     );
   }
 
+  // Creates (or, if editingColumnId is set, saves) a Special Term column. Unless force is true, first checks
+  // for an existing Special Term after the same year - if one's already there, bails out and lets the
+  // duplicate-confirm dialog ask before actually making a second one.
+  function addOrSaveSpecialTerm(force = false) {
+    const parts: string[] = [];
+    if (stPart1) parts.push("Special Term I");
+    if (stPart2) parts.push("Special Term II");
+    const title = `Special Term · after Y${stYearGap}`;
+    const note = parts.length ? parts.join(" & ") : "No part selected yet";
+    if (editingColumnId) {
+      const id = editingColumnId;
+      setOverseasColumns((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, title, note, afterYear: stYearGap } : c))
+      );
+      setActiveAddModal(null);
+      setEditingColumnId(null);
+      return;
+    }
+    if (!force) {
+      const existing = overseasColumns.find((c) => c.kind === "specialTerm" && c.afterYear === stYearGap);
+      if (existing) {
+        setDuplicateConfirm({ kind: "specialTerm", label: existing.title });
+        return;
+      }
+    }
+    setOverseasColumns((prev) => [
+      ...prev,
+      { id: `st-${Date.now()}`, kind: "specialTerm", title, note, afterYear: stYearGap },
+    ]);
+    setActiveAddModal(null);
+    setEditingColumnId(null);
+  }
+
+  // Same idea for a Winter/Summer Programme column, duplicate-checked on year + partner institution together
+  // (only when an institution's actually been entered - two blank ones in the same year aren't necessarily
+  // the same programme).
+  function addOrSaveOverseas(force = false) {
+    const inst = wsInstitution.trim();
+    const title = `Y${wsYear} · ${wsType}`;
+    const note = inst || "Partner institution not set";
+    if (editingColumnId) {
+      const id = editingColumnId;
+      setOverseasColumns((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, title, note, afterYear: wsYear } : c))
+      );
+      setWsInstitution("");
+      setActiveAddModal(null);
+      setEditingColumnId(null);
+      return;
+    }
+    if (!force && inst) {
+      const existing = overseasColumns.find(
+        (c) =>
+          c.kind === "overseas" &&
+          c.afterYear === wsYear &&
+          c.note.trim().toLowerCase() === inst.toLowerCase()
+      );
+      if (existing) {
+        setDuplicateConfirm({ kind: "overseas", label: existing.title });
+        return;
+      }
+    }
+    setOverseasColumns((prev) => [
+      ...prev,
+      { id: `ws-${Date.now()}`, kind: "overseas", title, note, afterYear: wsYear },
+    ]);
+    setWsInstitution("");
+    setActiveAddModal(null);
+    setEditingColumnId(null);
+  }
 
   return (
     <div className="flex min-h-screen flex-col text-text0">
@@ -817,7 +1144,14 @@ export function PlannerBoard({
           // stretched to fill main), so the banners, view toggle and grid all move together as main's single
           // scroll area - only the header above stays put. The negative margins let the columns run to the
           // screen edge instead of being clipped at main's padding.
-          <div ref={gridScrollerRef} className="-mx-5 -mb-5 flex shrink-0 flex-col snap-x snap-mandatory overflow-x-auto overflow-y-hidden px-5 pb-5 scroll-pl-[240px]">
+          <div
+            ref={gridScrollerRef}
+            onDragOver={handleGridDragOver}
+            onDrop={stopAutoScroll}
+            className={`-mx-5 -mb-5 flex shrink-0 flex-col overflow-x-auto overflow-y-hidden px-5 pb-5 scroll-pl-[240px] ${
+              isDragActive ? "" : "snap-x snap-mandatory"
+            }`}
+          >
           <div className="relative flex flex-col">
           <PrereqConnectorOverlay
             containerRef={gridRowRef}
@@ -853,6 +1187,15 @@ export function PlannerBoard({
                 dropChip(chip, 0, 0);
                 return;
               }
+              // A module typed straight into a Special Term / overseas column isn't a real entry yet.
+              if (id && id.startsWith("phantom-")) return;
+              if (id && columnOverride[id]) {
+                setColumnOverride((prev) => {
+                  const next = { ...prev };
+                  delete next[id];
+                  return next;
+                });
+              }
               // Dropping a module that's already in the bin back on it changes nothing.
               if (id && !reservedEntries.some((r) => r.id === id)) reserveEntry(id);
             }}
@@ -870,7 +1213,7 @@ export function PlannerBoard({
               Not sure where yet? Park it here, then drag it into a semester once you decide.
             </div>
             <div className="flex flex-col gap-2">
-              {reservedEntries.map((entry) => (
+              {visibleReservedEntries.map((entry) => (
                 <EntryCard
                   key={entry.id}
                   entry={entry}
@@ -925,13 +1268,19 @@ export function PlannerBoard({
           </div>
           </div>
 
-          {semesters.map((col) => {
-            const colKey = `${col.academicYear}-${col.semester}`;
+          {/* Grouped by year so a Special Term / overseas-programme column can be slotted in right after that
+              year's Sem 2 (its `afterYear`), ahead of the next year's Sem 1 - rather than always landing at the
+              very end of the row regardless of which year it belongs to. */}
+          {years.flatMap((year) => [
+          ...semesters
+            .filter((col) => col.academicYear === year)
+            .map((col) => {
+            const colKey = hiddenSemesterKey(col.academicYear, col.semester);
             return (
             <div
               key={colKey}
               onDragOver={(e) => {
-                if (!draggingEntryId && !draggingChip) return;
+                if (!draggingEntryId && !draggingChip && !draggingColumnKey) return;
                 e.preventDefault();
                 setDragOverKey(colKey);
               }}
@@ -942,12 +1291,25 @@ export function PlannerBoard({
                 e.preventDefault();
                 const id = e.dataTransfer.getData("text/plain");
                 setDragOverKey(null);
+                if (id.startsWith("column:")) {
+                  setDraggingColumnKey(null);
+                  reorderColumns(id.slice("column:".length), `sem:${col.academicYear}:${col.semester}`);
+                  return;
+                }
                 setDraggingEntryId(null);
                 if (draggingChip) {
                   const chip = draggingChip;
                   setDraggingChip(null);
                   dropChip(chip, col.academicYear, col.semester);
                   return;
+                }
+                if (id && id.startsWith("phantom-")) return;
+                if (id && columnOverride[id]) {
+                  setColumnOverride((prev) => {
+                    const next = { ...prev };
+                    delete next[id];
+                    return next;
+                  });
                 }
                 if (id) moveEntry(id, col.academicYear, col.semester);
               }}
@@ -965,35 +1327,68 @@ export function PlannerBoard({
                 const columnTag = COLUMN_TAG[phase];
                 return (
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="text-[12.5px] font-semibold text-text1">
-                      Year {col.academicYear} · Sem {col.semester}
-                      {columnTag ? (
-                        <span
-                          className={`ml-1.5 rounded-full px-1.5 py-px align-middle text-[9.5px] font-semibold uppercase tracking-wide ${
-                            phase === "current" ? "bg-accent text-white" : "bg-seg-bg text-text3"
-                          }`}
-                        >
-                          {columnTag}
-                        </span>
-                      ) : null}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingColumnKey(`sem:${col.academicYear}:${col.semester}`);
+                          e.dataTransfer.setData("text/plain", `column:sem:${col.academicYear}:${col.semester}`);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => setDraggingColumnKey(null)}
+                        title="Drag to reorder the columns"
+                        aria-label="Reorder this column"
+                        className={`shrink-0 cursor-grab select-none text-[13px] leading-none text-text3 transition-colors duration-150 hover:text-text1 active:cursor-grabbing ${
+                          draggingColumnKey === `sem:${col.academicYear}:${col.semester}` ? "opacity-40" : ""
+                        }`}
+                      >
+                        ⠿
+                      </span>
+                      <div className="truncate text-[12.5px] font-semibold text-text1">
+                        Year {col.academicYear} · Sem {col.semester}
+                        {columnTag ? (
+                          <span
+                            className={`ml-1.5 rounded-full px-1.5 py-px align-middle text-[9.5px] font-semibold uppercase tracking-wide ${
+                              phase === "current" ? "bg-accent text-white" : "bg-seg-bg text-text3"
+                            }`}
+                          >
+                            {columnTag}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-                    <div
-                      className={`text-[11px] font-semibold ${
-                        isLight
-                          ? "text-amber-600"
-                          : isHeavy
-                            ? "text-red-500"
-                            : "text-text3"
-                      }`}
-                      title={
-                        isLight
-                          ? "Under the usual 18 MC full-time minimum"
-                          : isHeavy
-                            ? "Over 23 MC — usually needs faculty approval"
-                            : undefined
-                      }
-                    >
-                      {totalMc} MC
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {col.entries.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHiddenSemesters((prev) => new Set(prev).add(colKey))
+                          }
+                          aria-label={`Remove Year ${col.academicYear} Sem ${col.semester} - you don't have it`}
+                          title="You don't have this semester (e.g. graduating early) - remove it"
+                          className="text-[11px] text-text3 transition-colors duration-150 hover:text-red-500"
+                        >
+                          ✕
+                        </button>
+                      ) : null}
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          isLight
+                            ? "text-amber-600"
+                            : isHeavy
+                              ? "text-red-500"
+                              : "text-text3"
+                        }`}
+                        title={
+                          isLight
+                            ? "Under the usual 18 MC full-time minimum"
+                            : isHeavy
+                              ? "Over 23 MC — usually needs faculty approval"
+                              : undefined
+                        }
+                      >
+                        {totalMc} MC
+                      </div>
                     </div>
                   </div>
                 );
@@ -1055,22 +1450,297 @@ export function PlannerBoard({
               )}
             </div>
             );
-          })}
+          }),
+          ...overseasColumns
+            .filter((oc) => oc.afterYear === year)
+            .map((oc) => {
+            const overriddenEntries = Object.entries(columnOverride)
+              .filter(([, cid]) => cid === oc.id)
+              .map(([entryId]) => entryById.get(entryId))
+              .filter((e): e is Entry => Boolean(e));
+            const ocPhantoms = phantomModules.filter((m) => m.columnId === oc.id);
+            const totalMc =
+              overriddenEntries.reduce((sum, e) => sum + e.mc, 0) +
+              ocPhantoms.reduce((sum, m) => sum + (parseFloat(m.mc) || 0), 0);
+            const draft = phantomDraft[oc.id] ?? { code: "", mc: "" };
+            return (
+              <div
+                key={oc.id}
+                onDragOver={(e) => {
+                  if (!draggingEntryId && !draggingPhantomId && !draggingChip && !draggingColumnKey) return;
+                  e.preventDefault();
+                  setDragOverKey(oc.id);
+                }}
+                onDragLeave={() => setDragOverKey((k) => (k === oc.id ? null : k))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const id = e.dataTransfer.getData("text/plain");
+                  setDragOverKey(null);
+                  if (id.startsWith("column:")) {
+                    setDraggingColumnKey(null);
+                    reorderColumns(id.slice("column:".length), `oc:${oc.id}`);
+                    return;
+                  }
+                  setDraggingEntryId(null);
+                  setDraggingPhantomId(null);
+                  if (draggingChip) {
+                    // A still-to-clear chip isn't a real entry yet either, so it becomes a phantom module here
+                    // too, same as one typed in directly.
+                    const chip = draggingChip;
+                    setDraggingChip(null);
+                    setPhantomModules((prev) => [
+                      ...prev,
+                      {
+                        id: `phantom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        columnId: oc.id,
+                        code: chip.moduleCode,
+                        mc: String(chip.mc),
+                      },
+                    ]);
+                    return;
+                  }
+                  if (!id) return;
+                  if (id.startsWith("phantom-")) {
+                    setPhantomModules((prev) => prev.map((m) => (m.id === id ? { ...m, columnId: oc.id } : m)));
+                    return;
+                  }
+                  // A real entry dragged in from a semester column or Reserved - a view-level move only (see
+                  // columnOverride above), so it doesn't touch the database.
+                  if (entryById.has(id)) {
+                    setColumnOverride((prev) => ({ ...prev, [id]: oc.id }));
+                  }
+                }}
+                className={`w-[220px] shrink-0 snap-start rounded-xl border p-3 transition-colors ${
+                  dragOverKey === oc.id ? "border-accent bg-accent/5" : "border-border bg-surface"
+                }`}
+              >
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggingColumnKey(`oc:${oc.id}`);
+                        e.dataTransfer.setData("text/plain", `column:oc:${oc.id}`);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => setDraggingColumnKey(null)}
+                      title="Drag to reorder the columns"
+                      aria-label="Reorder this column"
+                      className={`shrink-0 cursor-grab select-none text-[13px] leading-none text-text3 transition-colors duration-150 hover:text-text1 active:cursor-grabbing ${
+                        draggingColumnKey === `oc:${oc.id}` ? "opacity-40" : ""
+                      }`}
+                    >
+                      ⠿
+                    </span>
+                    <div className="truncate text-[12.5px] font-semibold text-text1">{oc.title}</div>
+                  </div>
+                  <div className="text-[11px] font-semibold text-text3">{totalMc} MC</div>
+                </div>
+                <div className="mb-2 text-[11px] leading-snug text-text3">
+                  {oc.kind === "overseas" ? (
+                    <>
+                      {oc.note} · <span className="text-accent">OVS, excluded from GPA</span>
+                    </>
+                  ) : (
+                    oc.note
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  {overriddenEntries.map((entry) => (
+                    <EntryCard
+                      key={entry.id}
+                      entry={entry}
+                      draggable
+                      isDragging={draggingEntryId === entry.id}
+                      onDragStart={(e) => {
+                        setDraggingEntryId(entry.id);
+                        e.dataTransfer.setData("text/plain", entry.id);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => {
+                        setDraggingEntryId(null);
+                        setDragOverKey(null);
+                      }}
+                      violations={violationsByEntryId[entry.id]}
+                      analysis={entry.moduleCode ? analysisByCode[entry.moduleCode] : undefined}
+                      pending={entry.moduleCode ? pendingAnalysisCodes.includes(entry.moduleCode) : false}
+                      expanded={expandedCode === entry.moduleCode}
+                      onToggleExpand={() =>
+                        setExpandedCode((c) => (c === entry.moduleCode ? null : entry.moduleCode))
+                      }
+                      requesting={requestingCode === entry.moduleCode}
+                      onRequestAnalysis={() => entry.moduleCode && requestAnalysis(entry.moduleCode)}
+                      onDelete={() => deleteEntry(entry.id)}
+                      phase={entryPhase(entry, currentTerm)}
+                      automatic={automaticPhase(entry, currentTerm)}
+                      onPickPhase={(p) => pickPhase(entry.id, p)}
+                      semesterChoices={semesterChoices}
+                      onMoveTo={(y, s) => moveEntry(entry.id, y, s)}
+                      su={suControlFor(entry)}
+                      onToggleSu={() => toggleSu(entry)}
+                    />
+                  ))}
+                  {ocPhantoms.map((m) => (
+                    <div
+                      key={m.id}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggingPhantomId(m.id);
+                        e.dataTransfer.setData("text/plain", m.id);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => setDraggingPhantomId(null)}
+                      className={`flex items-center justify-between gap-2 rounded-lg border border-border bg-page p-2 text-[13px] cursor-grab active:cursor-grabbing transition-opacity ${
+                        draggingPhantomId === m.id ? "opacity-40" : ""
+                      }`}
+                    >
+                      <div>
+                        <div className="font-semibold">{m.code}</div>
+                        <div className="text-[11px] text-text3">{m.mc} MC</div>
+                      </div>
+                      <button
+                        onClick={() => setPhantomModules((prev) => prev.filter((x) => x.id !== m.id))}
+                        aria-label={`Remove ${m.code}`}
+                        className="shrink-0 text-[11px] text-text3 transition-colors duration-150 hover:text-red"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  <input
+                    value={draft.code}
+                    onChange={(e) =>
+                      setPhantomDraft((prev) => ({ ...prev, [oc.id]: { ...draft, code: e.target.value } }))
+                    }
+                    placeholder="Module code"
+                    className="w-0 flex-1 rounded-md border border-border bg-page px-2 py-1 text-[12px] text-text1"
+                  />
+                  <input
+                    value={draft.mc}
+                    onChange={(e) =>
+                      setPhantomDraft((prev) => ({ ...prev, [oc.id]: { ...draft, mc: e.target.value } }))
+                    }
+                    placeholder="MC"
+                    className="w-10 rounded-md border border-border bg-page px-1 py-1 text-[12px] text-text1"
+                  />
+                  <button
+                    onClick={() => {
+                      const code = draft.code.trim();
+                      if (!code) return;
+                      setPhantomModules((prev) => [
+                        ...prev,
+                        {
+                          id: `phantom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                          columnId: oc.id,
+                          code,
+                          mc: draft.mc.trim() || "4",
+                        },
+                      ]);
+                      setPhantomDraft((prev) => ({ ...prev, [oc.id]: { code: "", mc: "" } }));
+                    }}
+                    className="shrink-0 rounded-md border border-accent bg-accent/10 px-2 text-[13px] font-semibold text-accent transition-colors duration-150 hover:bg-accent/20"
+                  >
+                    +
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (oc.kind === "specialTerm") {
+                      setStYearGap(oc.afterYear);
+                      setStPart1(oc.note.includes("Special Term I"));
+                      setStPart2(oc.note.includes("Special Term II"));
+                    } else {
+                      setWsYear(oc.afterYear);
+                      const dot = oc.title.indexOf(" · ");
+                      setWsType(dot >= 0 ? oc.title.slice(dot + 3) : "Winter Programme");
+                      setWsInstitution(oc.note === "Partner institution not set" ? "" : oc.note);
+                    }
+                    setEditingColumnId(oc.id);
+                    setActiveAddModal(oc.kind);
+                  }}
+                  className="mt-2 w-full rounded-lg border border-dashed border-border py-1.5 text-[12px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+                >
+                  ✎ Edit details
+                </button>
+              </div>
+            );
+          }),
+          ])}
 
-          <button
-            ref={lastColumnRef}
-            onClick={() => {
-              const maxYear = Math.max(
-                4,
-                ...extraYears,
-                ...semesterEntries.map((e) => e.academicYear)
-              );
-              setExtraYears((prev) => [...prev, maxYear + 1]);
-            }}
-            className="h-full min-h-[120px] w-[220px] shrink-0 snap-start rounded-xl border border-dashed border-border text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
-          >
-            + Add another year
-          </button>
+          {/* Prototype note: Special Term and overseas-programme columns only live in this component's own
+              state for now - dragging a module into one is a view-level move (columnOverride above), and a
+              module typed straight into one is a local-only "phantom" module, so neither survives a refresh
+              yet. Persisting them for real needs the planner schema's semester range widened past 0-2 (see
+              app/api/planner/[id]/route.ts) plus somewhere to store programme type/institution - worth doing
+              once the UX itself is confirmed. */}
+          <div className="flex w-[220px] shrink-0 snap-start flex-col gap-2">
+            <button
+              ref={lastColumnRef}
+              onClick={() => {
+                const maxYear = Math.max(
+                  4,
+                  ...extraYears,
+                  ...semesterEntries.map((e) => e.academicYear)
+                );
+                setExtraYears((prev) => [...prev, maxYear + 1]);
+              }}
+              className="w-full rounded-lg border border-dashed border-border py-2 text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+            >
+              + Add another year
+            </button>
+            <button
+              onClick={() => {
+                setEditingColumnId(null);
+                setActiveAddModal("specialTerm");
+              }}
+              className="w-full rounded-lg border border-dashed border-border py-2 text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+            >
+              + Add Special Term
+            </button>
+            <button
+              onClick={() => {
+                setEditingColumnId(null);
+                setWsInstitution("");
+                setActiveAddModal("overseas");
+              }}
+              className="w-full rounded-lg border border-dashed border-border py-2 text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+            >
+              + Add Winter/Summer Programme
+            </button>
+            {hiddenSemesters.size > 0 ? (
+              <div className="mt-1 flex flex-col gap-1 border-t border-border pt-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-text3">
+                  Removed semesters
+                </div>
+                {Array.from(hiddenSemesters)
+                  .map((k) => {
+                    const [y, s] = k.split("-").map(Number);
+                    return { key: k, year: y, semester: s };
+                  })
+                  .sort((a, b) => a.year - b.year || a.semester - b.semester)
+                  .map(({ key: hiddenKey, year: y, semester: s }) => (
+                    <button
+                      key={hiddenKey}
+                      type="button"
+                      onClick={() =>
+                        setHiddenSemesters((prev) => {
+                          const next = new Set(prev);
+                          next.delete(hiddenKey);
+                          return next;
+                        })
+                      }
+                      className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-2.5 py-1 text-left text-[11.5px] text-text3 transition-colors duration-150 hover:border-accent hover:text-accent"
+                    >
+                      <span>Year {y} · Sem {s}</span>
+                      <span className="shrink-0 text-[10.5px] font-semibold">Restore</span>
+                    </button>
+                  ))}
+              </div>
+            ) : null}
+          </div>
           <div aria-hidden className="shrink-0" style={{ width: trailingSpacerWidth }} />
           {/* Lets the last real column (or "+ Add another year") scroll all the way clear of the sticky
               Reserved overlay and land flush against it, same as every other column - sized in the effect
@@ -1298,6 +1968,313 @@ export function PlannerBoard({
           onCancel={() => setSuConflict(null)}
           onDone={applySuChoice}
         />
+      ) : null}
+
+      {activeAddModal === "specialTerm" ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setActiveAddModal(null);
+              setEditingColumnId(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingColumnId ? "Edit Special Term" : "Add Special Term"}
+            className="flex w-full max-w-md animate-fade-slide-in flex-col rounded-2xl border border-border bg-surface text-text0 shadow-xl outline-none"
+          >
+            <div className="px-5 pb-3 pt-5">
+              <h2 className="text-[15px] font-bold tracking-tight">
+                {editingColumnId ? "Edit Special Term" : "Add Special Term"}
+              </h2>
+              <p className="mt-1 text-[12.5px] leading-snug text-text2">
+                Special Term sits between two academic years - pick the gap and which part(s) you&rsquo;re doing.
+              </p>
+            </div>
+            <div className="flex flex-col gap-4 px-5 pb-2">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold text-text1">Which year gap?</span>
+                <select
+                  value={stYearGap}
+                  onChange={(e) => setStYearGap(Number(e.target.value))}
+                  className="rounded-lg border border-border bg-page px-2.5 py-1.5 text-[13px] text-text1"
+                >
+                  {[1, 2, 3, 4].map((y) => (
+                    <option key={y} value={y}>
+                      After Year {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-col gap-2">
+                <span className="text-[12.5px] font-semibold text-text1">Which part(s)?</span>
+                <label className="flex items-start gap-2 text-[13px] text-text2">
+                  <input type="checkbox" checked={stPart1} onChange={() => setStPart1((v) => !v)} className="mt-0.5" />
+                  <span>
+                    Special Term I
+                    <br />
+                    <span className="text-[11.5px] text-text3">10 May – 19 Jun</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-[13px] text-text2">
+                  <input type="checkbox" checked={stPart2} onChange={() => setStPart2((v) => !v)} className="mt-0.5" />
+                  <span>
+                    Special Term II
+                    <br />
+                    <span className="text-[11.5px] text-text3">21 Jun – 31 Jul</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+              {editingColumnId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = editingColumnId;
+                    setOverseasColumns((prev) => prev.filter((c) => c.id !== id));
+                    setColumnOverride((prev) => {
+                      const next = { ...prev };
+                      for (const k of Object.keys(next)) if (next[k] === id) delete next[k];
+                      return next;
+                    });
+                    setPhantomModules((prev) => prev.filter((m) => m.columnId !== id));
+                    setActiveAddModal(null);
+                    setEditingColumnId(null);
+                  }}
+                  className="mr-auto rounded-lg border border-red-500/40 px-3.5 py-1.5 text-[13px] font-semibold text-red-500 transition-colors duration-150 hover:bg-red-500/10"
+                >
+                  Delete
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAddModal(null);
+                  setEditingColumnId(null);
+                }}
+                className="rounded-lg border border-border px-3.5 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => addOrSaveSpecialTerm()}
+                className="rounded-lg bg-accent px-4 py-1.5 text-[13px] font-semibold text-white transition-colors duration-150 hover:opacity-90"
+              >
+                {editingColumnId ? "Save" : "Add"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {activeAddModal === "overseas" ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setActiveAddModal(null);
+              setEditingColumnId(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingColumnId ? "Edit Winter/Summer Programme" : "Add Winter/Summer Programme"}
+            className="flex w-full max-w-md animate-fade-slide-in flex-col rounded-2xl border border-border bg-surface text-text0 shadow-xl outline-none"
+          >
+            <div className="px-5 pb-3 pt-5">
+              <h2 className="text-[15px] font-bold tracking-tight">
+                {editingColumnId ? "Edit Winter/Summer Programme" : "Add Winter/Summer Programme"}
+              </h2>
+              <p className="mt-1 text-[12.5px] leading-snug text-text2">
+                For SEP, NOC or a winter/summer school - this can fall in any year, so you pick it rather than it
+                following where you are in the degree.
+              </p>
+            </div>
+            <div className="flex flex-col gap-4 px-5 pb-2">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold text-text1">Which year?</span>
+                <select
+                  value={wsYear}
+                  onChange={(e) => setWsYear(Number(e.target.value))}
+                  className="rounded-lg border border-border bg-page px-2.5 py-1.5 text-[13px] text-text1"
+                >
+                  {[1, 2, 3, 4].map((y) => (
+                    <option key={y} value={y}>
+                      Year {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold text-text1">Programme type</span>
+                <select
+                  value={wsType}
+                  onChange={(e) => setWsType(e.target.value)}
+                  className="rounded-lg border border-border bg-page px-2.5 py-1.5 text-[13px] text-text1"
+                >
+                  <option>Winter Programme</option>
+                  <option>Summer Programme</option>
+                  <option>Student Exchange (SEP)</option>
+                  <option>NUS Overseas Colleges (NOC)</option>
+                </select>
+              </label>
+              <label className="relative flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold text-text1">
+                  Partner institution <span className="font-normal text-text3">(optional)</span>
+                </span>
+                <input
+                  value={wsInstitution}
+                  onChange={(e) => {
+                    setWsInstitution(e.target.value);
+                    setWsInstitutionOpen(true);
+                  }}
+                  onFocus={() => setWsInstitutionOpen(true)}
+                  onBlur={() => {
+                    // A click on an option fires before blur settles, so delay the close long enough for its
+                    // onMouseDown to run first - otherwise the list vanishes before the click registers.
+                    setTimeout(() => setWsInstitutionOpen(false), 120);
+                  }}
+                  placeholder="e.g. Korea University"
+                  autoComplete="off"
+                  className="rounded-lg border border-border bg-page px-2.5 py-1.5 text-[13px] text-text1"
+                />
+                {wsInstitutionOpen
+                  ? (() => {
+                      const query = wsInstitution.trim().toLowerCase();
+                      const matches = (
+                        query
+                          ? PARTNER_INSTITUTIONS.filter((name) => name.toLowerCase().includes(query))
+                          : PARTNER_INSTITUTIONS
+                      ).slice(0, 8);
+                      if (matches.length === 0) return null;
+                      return (
+                        <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-surface py-1 shadow-xl">
+                          {matches.map((name) => (
+                            <button
+                              key={name}
+                              type="button"
+                              onMouseDown={(e) => {
+                                // Prevent the input's blur (and the list closing) from firing before the click
+                                // is registered.
+                                e.preventDefault();
+                                setWsInstitution(name);
+                                setWsInstitutionOpen(false);
+                              }}
+                              className="block w-full truncate px-3 py-1.5 text-left text-[12.5px] text-text1 transition-colors duration-100 hover:bg-seg-bg"
+                            >
+                              {name}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()
+                  : null}
+              </label>
+              <div className="rounded-lg border border-border bg-seg-bg px-3 py-2 text-[11.5px] leading-snug text-text2">
+                Modules you drag or add into this column transfer back as{" "}
+                <span className="font-semibold text-text1">OVS</span> - counted toward your MC requirement,
+                excluded from GPA.
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+              {editingColumnId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = editingColumnId;
+                    setOverseasColumns((prev) => prev.filter((c) => c.id !== id));
+                    setColumnOverride((prev) => {
+                      const next = { ...prev };
+                      for (const k of Object.keys(next)) if (next[k] === id) delete next[k];
+                      return next;
+                    });
+                    setPhantomModules((prev) => prev.filter((m) => m.columnId !== id));
+                    setWsInstitution("");
+                    setActiveAddModal(null);
+                    setEditingColumnId(null);
+                  }}
+                  className="mr-auto rounded-lg border border-red-500/40 px-3.5 py-1.5 text-[13px] font-semibold text-red-500 transition-colors duration-150 hover:bg-red-500/10"
+                >
+                  Delete
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAddModal(null);
+                  setEditingColumnId(null);
+                }}
+                className="rounded-lg border border-border px-3.5 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => addOrSaveOverseas()}
+                className="rounded-lg bg-accent px-4 py-1.5 text-[13px] font-semibold text-white transition-colors duration-150 hover:opacity-90"
+              >
+                {editingColumnId ? "Save" : "Add"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {duplicateConfirm ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDuplicateConfirm(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Already have a column like this"
+            className="flex w-full max-w-sm animate-fade-slide-in flex-col rounded-2xl border border-border bg-surface text-text0 shadow-xl outline-none"
+          >
+            <div className="px-5 pb-3 pt-5">
+              <h2 className="text-[15px] font-bold tracking-tight">You already have this one</h2>
+              <p className="mt-1 text-[12.5px] leading-snug text-text2">
+                You&rsquo;ve already got a <span className="font-semibold text-text1">{duplicateConfirm.label}</span>{" "}
+                column. You can drag modules straight into that one instead of making a second, separate
+                column for the same thing.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDuplicateConfirm(null);
+                  setActiveAddModal(null);
+                  setEditingColumnId(null);
+                }}
+                className="rounded-lg border border-border px-3.5 py-1.5 text-[13px] font-semibold text-text1 transition-colors duration-150 hover:bg-seg-bg"
+              >
+                Use the existing one
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const kind = duplicateConfirm.kind;
+                  setDuplicateConfirm(null);
+                  if (kind === "specialTerm") addOrSaveSpecialTerm(true);
+                  else addOrSaveOverseas(true);
+                }}
+                className="rounded-lg bg-accent px-4 py-1.5 text-[13px] font-semibold text-white transition-colors duration-150 hover:opacity-90"
+              >
+                Add anyway
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );
