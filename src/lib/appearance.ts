@@ -62,3 +62,25 @@ export function applyGlassSettings(settings: GlassSettings) {
   root.setProperty("--glass-opacity", `${(effectiveLevel / 100) * 0.7}`);
   root.setProperty("--glass-tint-color", GLASS_TINTS[settings.tint].hex);
 }
+
+/**
+ * Where the degree-progress breakdown (Overview / Still to clear, requirement buckets, S/U budget,
+ * Exempted) lives on the Planner page: a full-height left sidebar, or a slim strip pinned to the
+ * bottom. Purely a layout preference - the data and interactions are identical either way.
+ */
+export type ProgressPanelPosition = "left" | "bottom";
+
+export const DEFAULT_PROGRESS_PANEL_POSITION: ProgressPanelPosition = "bottom";
+
+const PROGRESS_PANEL_STORAGE_KEY = "agame:progressPanelPosition";
+
+export function readProgressPanelPosition(): ProgressPanelPosition {
+  if (typeof window === "undefined") return DEFAULT_PROGRESS_PANEL_POSITION;
+  const raw = window.localStorage.getItem(PROGRESS_PANEL_STORAGE_KEY);
+  return raw === "left" || raw === "bottom" ? raw : DEFAULT_PROGRESS_PANEL_POSITION;
+}
+
+export function writeProgressPanelPosition(position: ProgressPanelPosition) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(PROGRESS_PANEL_STORAGE_KEY, position);
+}

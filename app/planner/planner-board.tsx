@@ -18,6 +18,7 @@ import {
   type PhaseOverrideValue,
 } from "@/lib/plan-status";
 import { ANYTIME_UNITS, canUseSu, suUsage } from "@/lib/su-budget";
+import { readProgressPanelPosition, type ProgressPanelPosition } from "@/lib/appearance";
 import { PhaseTag, type SemesterChoice } from "./phase-tag";
 import { ProgrammeNudges } from "./programme-nudges";
 import { SuBudgetDialog, type SuDialogEntry } from "./su-budget-dialog";
@@ -170,6 +171,13 @@ export function PlannerBoard({
   const [draggingEntryId, setDraggingEntryId] = useState<string | null>(null);
   const [draggingChip, setDraggingChip] = useState<StillToClearEntry | null>(null);
   const [breakdownTab, setBreakdownTab] = useState<"overview" | "clear">("overview");
+  // Settings -> Appearance -> "Progress panel position". Read on mount (client-only, localStorage-backed)
+  // so the server-rendered markup matches the first client render; defaults to "bottom" until then, same
+  // as the default in src/lib/appearance.ts.
+  const [progressPanelPosition, setProgressPanelPosition] = useState<ProgressPanelPosition>("bottom");
+  useEffect(() => {
+    setProgressPanelPosition(readProgressPanelPosition());
+  }, []);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
   const [view, setView] = useState<"semester" | "requirement">("semester");
@@ -178,7 +186,61 @@ export function PlannerBoard({
   const [actionError, setActionError] = useState<string | null>(null);
   const [suConflict, setSuConflict] = useState<SuConflict | null>(null);
   const [suSaving, setSuSaving] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  // Measured rather than hardcoded, so the content shell below is offset by exactly however tall the
+  // header actually renders (it's a fixed element now, so it no longer pushes the rest of the page down
+  // on its own - something has to reserve that space instead).
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return;
+    const recompute = () => setHeaderHeight(node.offsetHeight);
+    recompute();
+    const observer = new ResizeObserver(recompute);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const gridRowRef = useRef<HTMLDivElement>(null);
+  const gridScrollerRef = useRef<HTMLDivElement>(null);
+  const lastColumnRef = useRef<HTMLButtonElement>(null);
+  // Scroll-snap only actually lands on a snap point if the browser's own natural max scroll position
+  // (content width minus viewport width) happens to coincide with one. With no padding at all, it usually
+  // doesn't - the browser then just clamps to however far it can physically go, which can stop mid-column,
+  // showing a column sliced in half behind the sticky Reserved bin. Padding enough to let the very LAST
+  // column reach exact flush alignment (an earlier attempt) fixes that but overshoots badly: whenever the
+  // viewport is wide enough, that padding sits fully inside view once scrolled to, which just moves the bug
+  // into a big empty void past "+ Add another year" instead of a sliced column. Neither extreme is needed:
+  // a snap point only has to exist somewhere at or past the natural max scroll, not specifically at the
+  // last column. Snap points repeat every PITCH px (one column + its gap), so the browser can never need
+  // more than one PITCH worth of padding to reach the next valid one - which is small enough to never read
+  // as a void, and still guarantees every resting position is a clean, unsliced column boundary.
+  const [trailingSpacerWidth, setTrailingSpacerWidth] = useState(0);
+  useEffect(() => {
+    const scroller = gridScrollerRef.current;
+    const button = lastColumnRef.current;
+    if (!scroller || !button) return;
+    const SCROLL_PADDING_LEFT = 240; // keep in sync with the scroll-pl-[240px] + sticky bin width below
+    const PITCH = 236; // one column (220px, w-[220px]) plus the row's own gap-4 (16px)
+    const recompute = () => {
+      const scrollerRect = scroller.getBoundingClientRect();
+      const btnRect = button.getBoundingClientRect();
+      const naturalEnd = btnRect.left - scrollerRect.left + scroller.scrollLeft + btnRect.width;
+      const naturalMaxScroll = Math.max(0, naturalEnd - scroller.clientWidth);
+      if (naturalMaxScroll <= 0) {
+        // Everything already fits in view with room to spare - nothing to scroll to, so no padding needed.
+        setTrailingSpacerWidth(0);
+        return;
+      }
+      const distancePastPhase = naturalMaxScroll - SCROLL_PADDING_LEFT;
+      const remainder = ((distancePastPhase % PITCH) + PITCH) % PITCH;
+      const neededPadding = remainder === 0 ? 0 : PITCH - remainder;
+      setTrailingSpacerWidth(neededPadding);
+    };
+    recompute();
+    const observer = new ResizeObserver(recompute);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [progressPanelPosition, extraYears, semesterEntries]);
 
   async function requestAnalysis(moduleCode: string) {
     setRequestingCode(moduleCode);
@@ -364,9 +426,226 @@ export function PlannerBoard({
   const totalRequired = buckets.reduce((sum, b) => sum + b.requiredMc, 0);
   const totalCompleted = buckets.reduce((sum, b) => sum + b.completedMc, 0);
 
+  // Same breakdown as the bottom strip (Overview / Still to clear, requirement buckets, S/U budget,
+  // Exempted), laid out as a full-height left sidebar instead - see Settings -> Appearance ->
+  // "Progress panel position". Shares all the same state and data; only the layout differs.
+  function renderProgressSidebar() {
+    return (
+      <aside className="glass-surface flex w-[280px] shrink-0 flex-col overflow-y-auto border-r border-border p-5">
+        <div className="mb-4 inline-flex w-full gap-0.5 rounded-lg border border-border bg-surface p-0.5">
+          {(["overview", "clear"] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setBreakdownTab(tab)}
+              className={`flex-1 rounded-md px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                breakdownTab === tab ? "bg-accent text-white" : "text-text2 hover:text-text1"
+              }`}
+            >
+              {tab === "overview" ? "Overview" : "Still to clear"}
+            </button>
+          ))}
+        </div>
+
+        {breakdownTab === "clear" ? (
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between text-[13px] font-semibold">
+              <span>Still to clear</span>
+              <span className="tabular-nums text-text2">
+                {stillToClear.length === 0
+                  ? "All placed"
+                  : `${stillToClear.length} module${stillToClear.length === 1 ? "" : "s"}`}
+              </span>
+            </div>
+            <div className="mb-4 text-[10.5px] leading-snug text-text3">
+              Specifically-named modules your degree still expects, not yet in your plan. Drag one
+              straight into a semester (or the Reserved bin).
+            </div>
+
+            {stillToClear.length === 0 ? (
+              <div className="text-[12.5px] text-text3">
+                Every specifically-named requirement is already in your plan.
+              </div>
+            ) : (
+              stillToClearByBucket.map(([bucketId, { bucketLabel, items }]) => (
+                <div key={bucketId} className="mb-4">
+                  <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
+                    {bucketLabel}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {items.map((item) => (
+                      <div
+                        key={item.moduleCode}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingChip(item);
+                          e.dataTransfer.setData("text/plain", item.moduleCode);
+                          e.dataTransfer.effectAllowed = "copy";
+                        }}
+                        onDragEnd={() => setDraggingChip(null)}
+                        title={`${item.title} · ${item.mc} MC`}
+                        className={`inline-flex cursor-grab items-center gap-1.5 rounded-full border border-border bg-page px-2.5 py-1 text-[12px] font-semibold text-text1 transition-opacity active:cursor-grabbing ${
+                          draggingChip?.moduleCode === item.moduleCode ? "opacity-40" : ""
+                        }`}
+                      >
+                        {item.moduleCode}
+                        <span className="rounded-full bg-seg-bg px-1.5 py-px text-[10px] font-semibold text-text3">
+                          {item.mc}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="mb-4">
+              <div className="flex items-baseline justify-between text-[13px] font-semibold">
+                <span>Overall</span>
+                <span className="tabular-nums text-text2">
+                  {totalCompleted}/{totalRequired} MC
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 rounded-full bg-border">
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{
+                    width: `${Math.min(100, (totalCompleted / Math.max(1, totalRequired)) * 100)}%`,
+                  }}
+                />
+              </div>
+              <div className="mt-1 text-[11px] text-text3">{degreeTotalMc} MC total for the degree</div>
+            </div>
+
+            {bucketsByGroup.map(({ group, buckets: groupBuckets }) => (
+              <div key={group} className="mb-4">
+                <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
+                  {group}
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  {groupBuckets.map((bucket) => {
+                    const def = bucketDefs.find((b) => b.id === bucket.bucketId);
+                    return (
+                      <div key={bucket.bucketId}>
+                        <div className="flex items-baseline justify-between text-[12.5px]">
+                          <span className="text-text1">{bucket.label}</span>
+                          <span className="tabular-nums text-text3">
+                            {bucket.completedMc}/{bucket.requiredMc}
+                          </span>
+                        </div>
+                        {def ? (
+                          <div className="mt-0.5 text-[10.5px] leading-snug text-text3">
+                            {describeBucketMatch(def)}
+                          </div>
+                        ) : null}
+                        <div className="mt-1 h-[5px] rounded-full bg-border">
+                          <div
+                            className="h-full rounded-full bg-green transition-[width] duration-300"
+                            style={{
+                              width: `${Math.min(100, (bucket.completedMc / Math.max(1, bucket.requiredMc)) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <div className="mb-4 border-t border-border pt-4">
+              <div className="flex items-baseline justify-between text-[12.5px]">
+                <span className="text-text1">S/U budget</span>
+                <span className="tabular-nums text-text3">
+                  {suUsedMc.usedMc}/{suBudgetTotalMc} MC
+                </span>
+              </div>
+              <div className="mt-1 h-[5px] rounded-full bg-border">
+                <div
+                  className="h-full rounded-full bg-amber transition-[width] duration-300"
+                  style={{
+                    width: `${Math.min(100, (suUsedMc.usedMc / Math.max(1, suBudgetTotalMc)) * 100)}%`,
+                  }}
+                />
+              </div>
+              {suBudgetTotalMc > 0 ? (
+                <div className="mt-1 text-[10.5px] leading-snug text-text3">
+                  {suRemainingMc} MC left
+                  {suBudgetTotalMc > ANYTIME_UNITS
+                    ? ` · only ${Math.max(0, Math.min(suRemainingMc, ANYTIME_UNITS - suUsedMc.laterMc))} MC of it usable after year ${suWindowYears}`
+                    : ""}
+                </div>
+              ) : (
+                <div className="mt-1 text-[10.5px] leading-snug text-text3">
+                  The S/U option doesn&rsquo;t apply to you.
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-border pt-4">
+              <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-text3">
+                Exempted / already taken
+              </div>
+              <div className="mb-1.5 text-[10.5px] leading-snug text-text3">
+                Credited outside the normal semester grid - APCs, winter/summer school, or anything
+                you&rsquo;re officially exempted from, not just a semester you&rsquo;re taking it in.
+              </div>
+              {exemptionEntries.length > 0 ? (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {exemptionEntries.map((entry) => (
+                    <span
+                      key={entry.id}
+                      className="group inline-flex items-center gap-1 rounded-full border border-green-border bg-green-bg px-2 py-0.5 text-[11px] font-semibold text-green"
+                    >
+                      {entry.moduleCode}
+                      <button
+                        onClick={() => deleteEntry(entry.id)}
+                        aria-label={`Remove ${entry.moduleCode}`}
+                        className="text-green opacity-60 transition-opacity hover:opacity-100"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              {addingTo === "exemption" ? (
+                <AddEntryForm
+                  academicYear={exemptionYear}
+                  semester={exemptionSemester}
+                  status="COMPLETED"
+                  onSubmit={addEntry}
+                  onCancel={() => setAddingTo(null)}
+                />
+              ) : (
+                <button
+                  onClick={() => setAddingTo("exemption")}
+                  className="w-full rounded-lg border border-dashed border-border py-1.5 text-[12px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+                >
+                  + Add exempted module
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </aside>
+    );
+  }
+
+
   return (
     <div className="flex min-h-screen flex-col text-text0">
-      <header className="glass-surface flex items-center justify-between border-b border-border px-7 py-4">
+      <header
+        ref={headerRef}
+        // .glass-surface sets position: relative of its own (for its blur/z-index stacking context) and,
+        // coming later in the stylesheet than Tailwind's utilities, it wins any class-vs-class tie - so
+        // "fixed" alone here would silently lose. An inline style always beats a stylesheet rule, class
+        // tie or not, so pin it that way instead of fighting the cascade.
+        style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 40 }}
+        className="glass-surface flex items-center justify-between border-b border-border px-7 py-4"
+      >
         <div>
           <div className="text-[10.5px] font-semibold uppercase tracking-wide text-text3">
             {degreeLabel}
@@ -435,8 +714,12 @@ export function PlannerBoard({
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col">
-        <main className="flex flex-1 flex-col p-5">
+      <div
+        style={{ marginTop: headerHeight, height: `calc(100vh - ${headerHeight}px)` }}
+        className={progressPanelPosition === "left" ? "flex min-h-0" : "flex min-h-0 flex-col"}
+      >
+        {progressPanelPosition === "left" ? renderProgressSidebar() : null}
+        <main className="flex min-w-0 min-h-0 flex-1 flex-col overflow-y-auto p-5">
           <ProgrammeNudges nudges={programmeNudges} />
           {actionError ? (
             <div
@@ -530,10 +813,12 @@ export function PlannerBoard({
               ))}
             </div>
           ) : (
-          // Only the semester grid scrolls sideways; the banners and view toggle above stay put. The negative
-          // margins let the columns run to the screen edge instead of being clipped at main's padding.
-          <div className="-mx-5 -mb-5 flex flex-1 flex-col overflow-x-auto px-5 pb-5">
-          <div className="relative flex flex-1 flex-col">
+          // The grid only scrolls sideways of its own accord; vertically it's sized to its own content (not
+          // stretched to fill main), so the banners, view toggle and grid all move together as main's single
+          // scroll area - only the header above stays put. The negative margins let the columns run to the
+          // screen edge instead of being clipped at main's padding.
+          <div ref={gridScrollerRef} className="-mx-5 -mb-5 flex shrink-0 flex-col snap-x snap-mandatory overflow-x-auto overflow-y-hidden px-5 pb-5 scroll-pl-[240px]">
+          <div className="relative flex flex-col">
           <PrereqConnectorOverlay
             containerRef={gridRowRef}
             hoveredEntryId={hoveredEntryId}
@@ -543,11 +828,13 @@ export function PlannerBoard({
               a containing block that spans the whole scroll distance. */}
           <div className="flex w-max min-w-full flex-1 gap-4" ref={gridRowRef}>
           {/* Reserved stays pinned to the left edge while the semesters scroll behind it. The wrapper is opaque and
-              reaches out over the container's left padding and the gap to the first semester (the negative margins
-              cancel the extra padding, so the layout at scroll 0 is unchanged) so nothing peeks through beside the
-              bin; the bin's own drag-over tint stays translucent on top of it. Sticky offsets are measured from the
-              scroller's content box, so -left-5 cancels its px-5 and pins the wrapper flush to the screen edge. */}
-          <div className="sticky -left-5 z-10 -ml-5 -mr-4 flex shrink-0 bg-page pl-5 pr-4">
+              reaches out over the container's left padding (the negative margin cancels that padding, so the
+              layout at scroll 0 is unchanged) so nothing peeks through to its left; the bin's own drag-over tint
+              stays translucent on top of it. The row's own gap-4 provides the spacing to the first semester -
+              scroll-snap (above) keeps every rest position aligned on that boundary, so no extra buffer is needed
+              there. Sticky offsets are measured from the scroller's content box, so -left-5 cancels its px-5 and
+              pins the wrapper flush to the screen edge. */}
+          <div className="sticky -left-5 z-10 -ml-5 flex shrink-0 snap-start bg-page pl-5">
           <div
             onDragOver={(e) => {
               if (!draggingEntryId && !draggingChip) return;
@@ -664,7 +951,7 @@ export function PlannerBoard({
                 }
                 if (id) moveEntry(id, col.academicYear, col.semester);
               }}
-              className={`w-[220px] shrink-0 rounded-xl border p-3 transition-colors ${
+              className={`w-[220px] shrink-0 snap-start rounded-xl border p-3 transition-colors ${
                 dragOverKey === colKey
                   ? "border-accent bg-accent/5"
                   : "border-border bg-surface"
@@ -771,6 +1058,7 @@ export function PlannerBoard({
           })}
 
           <button
+            ref={lastColumnRef}
             onClick={() => {
               const maxYear = Math.max(
                 4,
@@ -779,16 +1067,21 @@ export function PlannerBoard({
               );
               setExtraYears((prev) => [...prev, maxYear + 1]);
             }}
-            className="h-full min-h-[120px] w-[220px] shrink-0 rounded-xl border border-dashed border-border text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
+            className="h-full min-h-[120px] w-[220px] shrink-0 snap-start rounded-xl border border-dashed border-border text-[12.5px] font-medium text-text2 transition-colors duration-150 hover:border-accent hover:text-accent"
           >
             + Add another year
           </button>
+          <div aria-hidden className="shrink-0" style={{ width: trailingSpacerWidth }} />
+          {/* Lets the last real column (or "+ Add another year") scroll all the way clear of the sticky
+              Reserved overlay and land flush against it, same as every other column - sized in the effect
+              above to exactly what the current viewport needs, not a fixed guess. */}
           </div>
           </div>
           </div>
           )}
         </main>
 
+        {progressPanelPosition === "bottom" ? (
         <section className="sticky bottom-0 z-20 border-t border-border bg-page px-5 py-1">
           <div className="mb-1 flex flex-wrap items-center gap-x-5 gap-y-1">
             <div className="inline-flex w-fit gap-0.5 rounded-lg border border-border bg-surface p-px">
@@ -986,6 +1279,7 @@ export function PlannerBoard({
             </div>
           )}
         </section>
+        ) : null}
       </div>
 
       {suConflict && conflictEntry ? (

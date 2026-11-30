@@ -7,9 +7,12 @@ import {
   GLASS_TINTS,
   applyGlassSettings,
   readGlassSettings,
+  readProgressPanelPosition,
   writeGlassSettings,
+  writeProgressPanelPosition,
   type GlassSettings,
   type GlassTint,
+  type ProgressPanelPosition,
 } from "@/lib/appearance";
 
 type LlmProvider = "ANTHROPIC" | "SOCLAAS";
@@ -36,15 +39,22 @@ export function SettingsPanel({ initialLlmProvider }: Props) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [glass, setGlass] = useState<GlassSettings | null>(null);
+  const [progressPanelPosition, setProgressPanelPosition] = useState<ProgressPanelPosition | null>(null);
   useEffect(() => {
     setMounted(true);
     setGlass(readGlassSettings());
+    setProgressPanelPosition(readProgressPanelPosition());
   }, []);
 
   function updateGlass(next: GlassSettings) {
     setGlass(next);
     writeGlassSettings(next);
     applyGlassSettings(next);
+  }
+
+  function updateProgressPanelPosition(next: ProgressPanelPosition) {
+    setProgressPanelPosition(next);
+    writeProgressPanelPosition(next);
   }
 
   async function refreshStatus() {
@@ -227,6 +237,39 @@ export function SettingsPanel({ initialLlmProvider }: Props) {
                     </div>
                   </div>
                 ) : null}
+              </div>
+
+              <div className="border-t border-border pt-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-[12px] font-semibold text-text2">Progress panel position</div>
+                  <div className="inline-flex rounded-lg border border-border bg-seg-bg p-1">
+                    <button
+                      onClick={() => updateProgressPanelPosition("left")}
+                      className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors duration-150 ${
+                        progressPanelPosition === "left"
+                          ? "bg-surface text-text1 shadow-sm"
+                          : "text-text3 hover:text-text2"
+                      }`}
+                    >
+                      Left
+                    </button>
+                    <button
+                      onClick={() => updateProgressPanelPosition("bottom")}
+                      className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors duration-150 ${
+                        progressPanelPosition === "bottom"
+                          ? "bg-surface text-text1 shadow-sm"
+                          : "text-text3 hover:text-text2"
+                      }`}
+                    >
+                      Bottom
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[11.5px] leading-snug text-text3">
+                  Where the degree-progress breakdown (Overview / Still to clear, requirement buckets,
+                  S/U budget, Exempted) shows up on the Planner page - a full-height sidebar on the left,
+                  or a slim strip pinned to the bottom.
+                </p>
               </div>
             </div>
           )}

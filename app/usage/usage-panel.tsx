@@ -36,11 +36,12 @@ function StatPill({ label, children }: { label: string; children: React.ReactNod
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  COMPLETED: "bg-green-50 text-green-700",
-  PENDING: "bg-amber-50 text-amber-700",
-  FAILED: "bg-red-50 text-red-700",
-  THIN_DATA: "bg-slate-100 text-slate-600",
+  COMPLETED: "border border-green-border bg-green-bg text-green",
+  PENDING: "border border-amber-border bg-amber-bg text-amber",
+  FAILED: "border border-red-border bg-red-bg text-red",
+  THIN_DATA: "border border-border bg-page text-text1",
 };
+const DEFAULT_STATUS_STYLE = "border border-border bg-page text-text1";
 
 export function UsagePanel({
   totals,
@@ -113,7 +114,7 @@ export function UsagePanel({
                       <td className="px-4 py-2">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            STATUS_STYLES[r.status] ?? "bg-slate-100 text-slate-600"
+                            STATUS_STYLES[r.status] ?? DEFAULT_STATUS_STYLE
                           }`}
                         >
                           {r.status}
