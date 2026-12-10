@@ -21,7 +21,7 @@ export type BucketProgress<T extends PlannableEntry = PlannableEntry> = {
   entries: T[];
 };
 
-function findBucketForEntry(
+export function findBucketForEntry(
   entry: PlannableEntry,
   buckets: RequirementBucketDef[],
   fallbackBucketId: string

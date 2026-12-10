@@ -12,6 +12,7 @@ export const FEATURES = [
   "minors",
   "residential_colleges",
   "analysis_request",
+  "friends",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

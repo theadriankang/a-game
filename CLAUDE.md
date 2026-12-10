@@ -76,6 +76,31 @@ usage/cost page with rolling digit counters and a weighted keyword cloud.
 
 **Admin** — an admin analytics dashboard.
 
+**Friends (Dec 10)** — add friends by exact email (no name search; nobody can browse
+users): request → accept, asking someone who already asked you accepts theirs,
+and decline / cancel / unfriend just delete the row. One `Friendship` row per
+pair, with the two user ids stored sorted (`src/lib/friends/pair.ts`) so the
+unique constraint rules out crossed requests even when they race. Each friend
+has a page (`/friends/[id]`) with the two features:
+- **Free time together** — the weekday gaps (8am–10pm, 1h+) with no lesson for
+  either of you, from each person's *saved* NUSMods timetable for the same real
+  semester (`src/lib/friends/free-time.ts`). A lesson counts as busy every
+  week, so it only reports time free in every teaching week. Only the shared
+  gaps are returned, never either person's lessons.
+- **Modules together** — same module in the same semester; modules either of
+  you could join the other on (flagged with the degree requirement it would
+  fill, and any prerequisite problem, via the existing `checkPlan`); and
+  compulsory modules you both still need (`src/lib/friends/shared-modules.ts`).
+  Requirement hints only exist for programmes with a modelled structure (BComp
+  CS so far); everyone else still gets the module lists, just without "Fills".
+
+Planner and timetable slots are "Year N, Sem S", which mean different real
+semesters for people who started in different years, so everything friends
+compares goes through `matriculationYear` (`src/lib/friends/terms.ts`). The
+logic is pure and checked by `npm run friends:selftest` (no DB, no network).
+The Timetable page's link resolution moved to `src/lib/timetable-resolve.ts` so
+both use it.
+
 **UI/layout** — a recent pass (Nov 29, Keith) made several things sticky
 while scrolling: the Reserved bin, the MC breakdown strip (moved to a slim
 strip at the bottom), and the planner banners; pathway modules can now be
@@ -140,6 +165,20 @@ Settings → Appearance card (`app/settings/settings-panel.tsx`,
   filter dropdown, module-code input, S/U budget dialog, exemption
   suggestions, programme-detail overlay all currently use a flat
   `bg-surface` and would pick up glass for free by switching classes.
+
+- **Overlay a friend's timetable on yours (next for friends).** The free-time
+  API deliberately returns only the shared gaps. Showing a friend's actual
+  lessons is a bigger privacy step, so decide the sharing model first (likely a
+  per-user "share my timetable with friends" setting) rather than just adding a
+  lessons field.
+- **Friends: blocking and sharing controls.** Declining deletes the request, so
+  the same person can ask again; there's only a cap of 20 outstanding requests
+  per person. A block list and a toggle for what friends can see are the
+  obvious next steps.
+- **Free time for groups of 3+.** `commonFreeWindows` already takes any number
+  of people; it just needs a group concept in the data model and UI.
+- **Free time that respects odd/even weeks.** Today a fortnightly tutorial
+  blocks its slot every week; per-week computation would find more gaps.
 
 Add new future-plan items above this line as they come up, and move
 finished ones up to "What's shipped."

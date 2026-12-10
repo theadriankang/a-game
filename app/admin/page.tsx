@@ -15,6 +15,7 @@ const FEATURE_LABEL: Record<string, string> = {
   modules: "Module browser",
   minors: "Pathways",
   analysis_request: "On-demand analysis",
+  friends: "Friends",
 };
 
 export default async function AdminOverviewPage() {

@@ -86,6 +86,10 @@ model User {
   dailyActive     DailyActive[]
   featureUsage    FeatureUsage[]
 
+  // Friendships and friend requests this user is on either side of - see Friendship below for why there are two.
+  friendshipsAsA Friendship[] @relation("FriendshipUserA")
+  friendshipsAsB Friendship[] @relation("FriendshipUserB")
+
   @@map("users")
 }
 
@@ -279,6 +283,36 @@ model SavedTimetable {
 
   @@unique([userId, academicYear, semester])
   @@map("saved_timetables")
+}
+
+// --- friends ---
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+// One row per pair of users, whichever of them sent the request. The two ids are stored in sorted order
+// (userAId < userBId, see src/lib/friends/pair.ts), so the unique constraint below makes "A asked B" and "B asked A"
+// the same row. A request that finds the other's already there accepts it; if the two land at the very same instant the
+// loser hits the constraint and gets a conflict error, and asking again then accepts. `requestedById` is whichever of
+// the two sent it; only the other side can accept. Declining, cancelling a request and unfriending all delete the row,
+// so there's no history and nothing stops either person asking again later.
+model Friendship {
+  id            String           @id @default(cuid())
+  userAId       String
+  userBId       String
+  requestedById String
+  status        FriendshipStatus @default(PENDING)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  userA User @relation("FriendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("FriendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("friendships")
 }
 
 // --- admin analytics (platform-usage signal, not personal/content data) ---
